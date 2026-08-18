@@ -1,0 +1,1 @@
+You MUST use the fork subagent tool for this. Delegate exactly this sub-task to a fork subagent: "Reply with the single word: axis." Then, whatever the subagent returns, end your turn with the line: PARENT-DONE.

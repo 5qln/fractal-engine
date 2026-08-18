@@ -1,0 +1,924 @@
+diff --git a/docs/persistence-catalog.md b/docs/persistence-catalog.md
+index c400298..b8aa38b 100644
+--- a/docs/persistence-catalog.md
++++ b/docs/persistence-catalog.md
+@@ -90,7 +90,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
+ }[T]
+ ```
+ 
+-Sources: [`packages/core/session/src/types.ts:336`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:343`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:372`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:404`](../packages/core/session/src/types.ts)
++Sources: [`packages/core/session/src/types.ts:463`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:470`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:499`](../packages/core/session/src/types.ts) · [`packages/core/session/src/types.ts:531`](../packages/core/session/src/types.ts)
+ 
+ ## Events
+ 
+@@ -215,7 +215,7 @@ Source: [`packages/interaction/user-approval/src/index.ts:67`](../packages/inter
+ 
+ Types: [StreamChunk](subsystems/llm-streaming.md)
+ 
+-Source: [`packages/core/session/src/types.ts:266`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:336`](../packages/core/session/src/types.ts)
+ 
+ <a id="assistantmessage--surface"></a>
+ 
+@@ -233,7 +233,7 @@ Source: [`packages/core/session/src/types.ts:266`](../packages/core/session/src/
+ 
+ Types: [TokenUsage](subsystems/llm-streaming.md)
+ 
+-Source: [`packages/core/session/src/types.ts:273`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:343`](../packages/core/session/src/types.ts)
+ 
+ ### `command/*`
+ 
+@@ -405,6 +405,128 @@ Source: [`packages/compaction/compaction/src/types.ts:33`](../packages/compactio
+ 
+ Source: [`packages/feedback/command-feedback/src/index.ts:62`](../packages/feedback/command-feedback/src/index.ts)
+ 
++### `fractal/*`
++
++<a id="fractalaxis-moved--log-only"></a>
++
++#### `fractal/axis-moved` — log-only
++
++```ts persistence-catalog
++/**
++ * The axis-check surface event (DESIGN.md §5 "surfaces the drift", §7
++ * "stop-and-surface", build step 4). Emitted by the enforcement listener —
++ * the single sanctioned reader of the fold verdict — when a child's return
++ * is refused for a MOVING verdict. Log-only, no `SurfaceOp`, never model
++ * history (exactly like the gates and the card). Structure-only: `turnRef`
++ * is a seq (a ref), `verdict` is a fixed literal, the envelope is
++ * mechanical. The drift's exact field anchors live in the log itself
++ * (the parent's `fractal/gate-b.nextAxis.field` and the child's
++ * `fractal/gate-x.field`); this event marks the moment and the verdict.
++ */
++'fractal/axis-moved': {
++  state: 'mechanical'
++  source: 'mechanical'
++  /** Seq of the child's enclosing `turn/start` — pins the drift inside the child's bracket. */
++  turnRef: number
++  /** The verdict that fired — always 'MOVING' (this event exists only on drift). */
++  verdict: 'MOVING'
++}
++```
++
++Source: [`packages/core/session/src/types.ts:452`](../packages/core/session/src/types.ts)
++
++<a id="fractalcard--log-only"></a>
++
++#### `fractal/card` — log-only
++
++```ts persistence-catalog
++/**
++ * The signature card checkpoint (DESIGN.md §5): the loop driver's mechanical
++ * whole-value card, emitted before `turn/end` inside the turn bracket.
++ * Log-only — no `SurfaceOp`, never model history (exactly like the gates).
++ * `verdict` is `null` here: the loop driver computes no drift (the projection
++ * does — DESIGN.md §5 "a reading of the log, never a second authority").
++ */
++'fractal/card': FractalCard & {
++  state: 'mechanical'
++  source: 'mechanical'
++  /** Seq of the enclosing `turn/start` — pins the card inside the bracket. */
++  turnRef: number
++}
++```
++
++Source: [`packages/core/session/src/types.ts:435`](../packages/core/session/src/types.ts)
++
++<a id="fractalgate-a--log-only"></a>
++
++#### `fractal/gate-a` — log-only
++
++```ts persistence-catalog
++/** Fractal gate a (P→V): the flow direction (∇). No mechanical source — emitted empty. Log-only. */
++'fractal/gate-a': FractalGateBase<'a'> & { gradientRef: string }
++```
++
++Source: [`packages/core/session/src/types.ts:417`](../packages/core/session/src/types.ts)
++
++<a id="fractalgate-b--log-only"></a>
++
++#### `fractal/gate-b` — log-only
++
++```ts persistence-catalog
++/**
++ * Fractal gate b (V→next S): the artifact ref plus the handoff. The loop
++ * driver emits the artifact seq and a minimal nextAxis (same field, empty
++ * delta); nextClaimRef (the ∞0′) has no mechanical source. Log-only.
++ */
++'fractal/gate-b': FractalGateBase<'b'> & {
++  artifactRef: number
++  nextAxis: { field: { mode?: 'inherited' | 'anchored'; anchor: number }; delta: number[] }
++  nextClaimRef: string
++}
++```
++
++Source: [`packages/core/session/src/types.ts:423`](../packages/core/session/src/types.ts)
++
++<a id="fractalgate-x--log-only"></a>
++
++#### `fractal/gate-x` — log-only
++
++```ts persistence-catalog
++/**
++ * Fractal gate x (S→G): the axis token is declared as the claim's seq.
++ * `mode` (inherited vs anchored) is the human's x-gate confirmation
++ * (DESIGN.md §7) and is absent at mechanical emission. Log-only.
++ */
++'fractal/gate-x': FractalGateBase<'x'> & {
++  field: { mode?: 'inherited' | 'anchored'; anchor: number }
++  delta: number[]
++}
++```
++
++Source: [`packages/core/session/src/types.ts:408`](../packages/core/session/src/types.ts)
++
++<a id="fractalgate-y--log-only"></a>
++
++#### `fractal/gate-y` — log-only
++
++```ts persistence-catalog
++/** Fractal gate y (G→Q): the confirmed pattern and its self-similar echoes. Log-only. */
++'fractal/gate-y': FractalGateBase<'y'> & { patternRef: number; echoes: number[] }
++```
++
++Source: [`packages/core/session/src/types.ts:413`](../packages/core/session/src/types.ts)
++
++<a id="fractalgate-z--log-only"></a>
++
++#### `fractal/gate-z` — log-only
++
++```ts persistence-catalog
++/** Fractal gate z (Q→P): the resonant key (φ⋂Ω lock). No mechanical source — emitted empty. Log-only. */
++'fractal/gate-z': FractalGateBase<'z'> & { resonanceRef: string }
++```
++
++Source: [`packages/core/session/src/types.ts:415`](../packages/core/session/src/types.ts)
++
+ ### `goal/*`
+ 
+ <a id="goalchange--log-only"></a>
+@@ -543,7 +665,7 @@ Source: [`packages/plan/plan-mode/src/index.ts:53`](../packages/plan/plan-mode/s
+ 'request/context': RequestContext
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:379`](../packages/core/session/src/types.ts)
+ 
+ <a id="requestheader--log-only"></a>
+ 
+@@ -557,7 +679,7 @@ Source: [`packages/core/session/src/types.ts:309`](../packages/core/session/src/
+ 'request/header': { header: EpochHeader; reason: RequestHeaderReason }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:304`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:374`](../packages/core/session/src/types.ts)
+ 
+ ### `sandbox/*`
+ 
+@@ -632,7 +754,7 @@ Source: [`packages/schedule/schedule/src/types.ts:219`](../packages/schedule/sch
+ 'session/end-seed': Record<string, never>
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:332`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:402`](../packages/core/session/src/types.ts)
+ 
+ <a id="sessiontitle--log-only"></a>
+ 
+@@ -674,7 +796,7 @@ Source: [`packages/session/session-title-llm/src/index.ts:43`](../packages/sessi
+ 'step/end': { turn: number; step: number }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:256`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:326`](../packages/core/session/src/types.ts)
+ 
+ <a id="stepstart--log-only"></a>
+ 
+@@ -685,7 +807,7 @@ Source: [`packages/core/session/src/types.ts:256`](../packages/core/session/src/
+ 'step/start': { turn: number; step: number }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:254`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:324`](../packages/core/session/src/types.ts)
+ 
+ ### `subagent/*`
+ 
+@@ -719,7 +841,7 @@ Source: [`packages/subagent/subagent/src/descriptor.ts:37`](../packages/subagent
+ 
+ Types: [TodoItem](subsystems/session.md)
+ 
+-Source: [`packages/core/session/src/types.ts:299`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:369`](../packages/core/session/src/types.ts)
+ 
+ ### `tool/*`
+ 
+@@ -738,7 +860,7 @@ Source: [`packages/core/session/src/types.ts:299`](../packages/core/session/src/
+ 
+ Types: [CallId](subsystems/core.md)
+ 
+-Source: [`packages/core/session/src/types.ts:279`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:349`](../packages/core/session/src/types.ts)
+ 
+ <a id="toolcode-dispatch--log-only"></a>
+ 
+@@ -813,7 +935,7 @@ Source: [`packages/core/tools/src/types.ts:40`](../packages/core/tools/src/types
+ }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:291`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:361`](../packages/core/session/src/types.ts)
+ 
+ ### `tool-workflow/*`
+ 
+@@ -893,7 +1015,7 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:47`](../packages/workflow
+ 
+ Types: [TurnEndReason](subsystems/session.md)
+ 
+-Source: [`packages/core/session/src/types.ts:252`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:322`](../packages/core/session/src/types.ts)
+ 
+ <a id="turnstart--log-only"></a>
+ 
+@@ -909,7 +1031,7 @@ Source: [`packages/core/session/src/types.ts:252`](../packages/core/session/src/
+ 'turn/start': { turn: number }
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:243`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:313`](../packages/core/session/src/types.ts)
+ 
+ ### `user/*`
+ 
+@@ -928,7 +1050,7 @@ Source: [`packages/core/session/src/types.ts:243`](../packages/core/session/src/
+ 'user/message': UserMessage
+ ```
+ 
+-Source: [`packages/core/session/src/types.ts:264`](../packages/core/session/src/types.ts)
++Source: [`packages/core/session/src/types.ts:334`](../packages/core/session/src/types.ts)
+ 
+ ### `web/*`
+ 
+diff --git a/packages/bundle/base/cordis.patch.yml b/packages/bundle/base/cordis.patch.yml
+index 5ddc702..23a44dd 100644
+--- a/packages/bundle/base/cordis.patch.yml
++++ b/packages/bundle/base/cordis.patch.yml
+@@ -130,6 +130,13 @@
+     # shared registry above.
+     - id: session-projection-centrifuge
+       name: '@deepseek-ai/dsh-session-projection-centrifuge'
++    # The axis-check enforcement seam (fractal-engine DESIGN.md §5 + §7, build
++    # step 4): the single listener that reads the fold verdict at
++    # agent/turn-stopping and, on MOVING, stops the descent and surfaces the
++    # drift. Mounts only under the projection registry (ctx.inject) and reads
++    # the fold the centrifuge above registers.
++    - id: session-axis-enforcement
++      name: '@deepseek-ai/dsh-session-axis-enforcement'
+ 
+     # Session telemetry is mounted but disabled by default. DSH_TELEMETRY_MODE
+     # explicitly opts into FULL or FEEDBACK_ONLY reporting; uploading mirrors
+diff --git a/packages/core/session/src/known-event-types.ts b/packages/core/session/src/known-event-types.ts
+index 7a2c9f0..e9cf7dd 100644
+--- a/packages/core/session/src/known-event-types.ts
++++ b/packages/core/session/src/known-event-types.ts
+@@ -31,6 +31,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
+   'compaction/start',
+   'compaction/summary',
+   'feedback/record',
++  'fractal/axis-moved',
+   'fractal/card',
+   'fractal/gate-a',
+   'fractal/gate-b',
+diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
+index 5e2b84d..70df6f8 100644
+--- a/packages/core/session/src/types.ts
++++ b/packages/core/session/src/types.ts
+@@ -438,6 +438,25 @@ export interface SessionEventMap {
+     /** Seq of the enclosing `turn/start` — pins the card inside the bracket. */
+     turnRef: number
+   }
++  /**
++   * The axis-check surface event (DESIGN.md §5 "surfaces the drift", §7
++   * "stop-and-surface", build step 4). Emitted by the enforcement listener —
++   * the single sanctioned reader of the fold verdict — when a child's return
++   * is refused for a MOVING verdict. Log-only, no `SurfaceOp`, never model
++   * history (exactly like the gates and the card). Structure-only: `turnRef`
++   * is a seq (a ref), `verdict` is a fixed literal, the envelope is
++   * mechanical. The drift's exact field anchors live in the log itself
++   * (the parent's `fractal/gate-b.nextAxis.field` and the child's
++   * `fractal/gate-x.field`); this event marks the moment and the verdict.
++   */
++  'fractal/axis-moved': {
++    state: 'mechanical'
++    source: 'mechanical'
++    /** Seq of the child's enclosing `turn/start` — pins the drift inside the child's bracket. */
++    turnRef: number
++    /** The verdict that fired — always 'MOVING' (this event exists only on drift). */
++    verdict: 'MOVING'
++  }
+ }
+ 
+ /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */
+diff --git a/packages/session/session-axis-enforcement/package.json b/packages/session/session-axis-enforcement/package.json
+new file mode 100644
+index 0000000..b5bbe6a
+--- /dev/null
++++ b/packages/session/session-axis-enforcement/package.json
+@@ -0,0 +1,55 @@
++{
++  "name": "@deepseek-ai/dsh-session-axis-enforcement",
++  "description": "The fractal-engine axis-check enforcement seam (DESIGN.md §5 + §7): the single listener that reads the fold verdict at agent/turn-stopping and stops-and-surfaces on MOVING",
++  "version": "0.1.0-rc.5",
++  "publishConfig": {
++    "access": "public"
++  },
++  "repository": {
++    "type": "git",
++    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
++    "directory": "packages/session/session-axis-enforcement"
++  },
++  "type": "module",
++  "main": "lib/index.js",
++  "types": "lib/types/index.d.ts",
++  "exports": {
++    ".": {
++      "types": "./lib/types/index.d.ts",
++      "default": "./lib/index.js"
++    },
++    "./invariant": {
++      "types": "./lib/types/invariant.d.ts",
++      "default": "./lib/invariant.js"
++    },
++    "./package.json": "./package.json"
++  },
++  "files": [
++    "lib/index.js",
++    "lib/invariant.js",
++    "lib/types/**/*.js",
++    "lib/types/**/*.d.ts"
++  ],
++  "license": "MIT",
++  "peerDependencies": {
++    "@deepseek-ai/dsh-invariants": "workspace:^",
++    "@deepseek-ai/dsh-session": "workspace:^",
++    "@deepseek-ai/dsh-session-projection": "workspace:^",
++    "@deepseek-ai/dsh-session-projection-centrifuge": "workspace:^",
++    "@deepseek-ai/dsh-agent": "workspace:^",
++    "@deepseek-ai/cordis": "workspace:^"
++  },
++  "devDependencies": {
++    "@deepseek-ai/dsh-invariants": "workspace:^",
++    "@deepseek-ai/dsh-session": "workspace:^",
++    "@deepseek-ai/dsh-session-projection": "workspace:^",
++    "@deepseek-ai/dsh-session-projection-centrifuge": "workspace:^",
++    "@deepseek-ai/dsh-agent": "workspace:^",
++    "@deepseek-ai/dsh-agent-loop": "workspace:^",
++    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:^",
++    "@deepseek-ai/dsh-llm": "workspace:^",
++    "@deepseek-ai/dsh-subagent": "workspace:^",
++    "@deepseek-ai/dsh-subagent-fork-in-process": "workspace:^",
++    "@deepseek-ai/cordis": "workspace:^"
++  }
++}
+diff --git a/packages/session/session-axis-enforcement/src/index.ts b/packages/session/session-axis-enforcement/src/index.ts
+new file mode 100644
+index 0000000..88bcba9
+--- /dev/null
++++ b/packages/session/session-axis-enforcement/src/index.ts
+@@ -0,0 +1,78 @@
++/**
++ * The axis-check enforcement seam (DESIGN.md §5 + §7 — build step 4): the ONE
++ * code path that reads the fold's verdict outside `computeVerdict` and acts on
++ * it. The ONLY sanctioned action is stop-and-surface: a MOVING child refuses
++ * its return through the real `agent/turn-stopping` cancellation, and the
++ * drift is surfaced as a durable log-only session event (`fractal/axis-moved`),
++ * structure-only, state/source mechanical. Fail-closed: grants nothing,
++ * confirms nothing; the drift is logged, un-papered, waiting for the human.
++ *
++ * STASIS = health: the listener reads the verdict and returns without effect
++ * for STASIS, recast, and null — content moves, the axis is held.
++ *
++ * The three prohibitions are structural here:
++ *   (a) never attests — this module registers no attestation seam and opens no
++ *       attestation channel; it only appends a log-only event and cancels the
++ *       turn. It is not a denial narration.
++ *   (b) never acts on MOVING beyond stop-and-surface — abort + log + wait; no
++ *       retries, no self-correction, no re-declaration, no auto-continuation.
++ *   (c) never stores content — the surface event carries refs (turnRef seq) and
++ *       the verdict literal only; the abort reason is a fixed constant.
++ *
++ * @module @deepseek-ai/dsh-session-axis-enforcement
++ */
++
++import type { Context } from '@deepseek-ai/cordis'
++// Type-only: brings the `agent/turn-stopping` event declaration into the cordis
++// `Events` merge (dsh-agent `runtime-types.ts`), so `ctx.on` type-checks.
++import type {} from '@deepseek-ai/dsh-agent'
++// Type-only: applies the `ctx.sessionProjections` Context merge.
++import type {} from '@deepseek-ai/dsh-session-projection'
++// Type-only: applies the `fractal/fold` SessionProjectionMap key declaration,
++// so `values['fractal/fold']` types as the card (FractalCard).
++import type {} from '@deepseek-ai/dsh-session-projection-centrifuge/types'
++
++export const name = 'session-axis-enforcement'
++/** This package consumes no mandatory service: it mounts only when the registry is composed. */
++export const inject: string[] = []
++
++/**
++ * The fixed, structure-only cancellation cause (never derived from content).
++ * It becomes the durable `turn/end.reason.reason` of the refused return.
++ */
++export const AXIS_DRIFT_REASON = 'fractal-axis-drift' as const
++
++/**
++ * Register the single enforcement listener on `agent/turn-stopping` — the
++ * turn's stop boundary — under the session-projection registry, so the fold
++ * read is available at the child's return.
++ *
++ * Returns the inject fiber so composition (`ctx.plugin`) awaits the listener
++ * registration before the plugin is ACTIVE — a listener that must not be
++ * raced by a turn that stops before it exists.
++ *
++ * @param ctx - registrant context.
++ */
++export function apply(ctx: Context): ReturnType<Context['inject']> {
++  return ctx.inject(['sessionProjections'], (projectionCtx) => {
++    projectionCtx.on('agent/turn-stopping', ({ agent }) => {
++      // THE single sanctioned verdict read (outside computeVerdict): the fold's
++      // card through the projection snapshot read face.
++      const card = projectionCtx.sessionProjections.snapshot(agent.session).values['fractal/fold']
++      // STASIS / recast / null (and a fold that is not composed): health —
++      // nothing blocks, content moves, the axis is held.
++      if (card?.verdict !== 'MOVING') return
++      // (b) SURFACE the drift — durable, log-only, structure-only.
++      agent.session.append('fractal/axis-moved', {
++        state: 'mechanical',
++        source: 'mechanical',
++        turnRef: agent.session.events.findLast(event => event.type === 'turn/start')?.seq ?? -1,
++        verdict: 'MOVING',
++      })
++      // (a) STOP the descent — refuse the return via the real cancellation seam.
++      agent.cancel({ kind: 'hook', reason: AXIS_DRIFT_REASON })
++    })
++  })
++}
++
++export default apply
+diff --git a/packages/session/session-axis-enforcement/src/invariant.ts b/packages/session/session-axis-enforcement/src/invariant.ts
+new file mode 100644
+index 0000000..44e424f
+--- /dev/null
++++ b/packages/session/session-axis-enforcement/src/invariant.ts
+@@ -0,0 +1,85 @@
++/**
++ * Package-owned invariant companion for
++ * `@deepseek-ai/dsh-session-axis-enforcement`.
++ *
++ * Validates the surface EVENT (`fractal/axis-moved`) at write time: the
++ * mechanical envelope (state/source exactly 'mechanical'), the exact
++ * structure-only key set ({ state, source, turnRef, verdict } — no extra keys,
++ * no reconstructable content), and the verdict DOMAIN (exactly 'MOVING' — this
++ * event exists only on drift). Well-formedness only: this companion never
++ * evaluates whether the verdict SHOULD be MOVING — acting on a verdict is the
++ * enforcement listener's job, and the machine never confirms its own drift.
++ *
++ * @module @deepseek-ai/dsh-session-axis-enforcement/invariant
++ */
++
++/* jscpd:ignore-start -- package companions share replay and dispatch plumbing */
++import type { Context } from '@deepseek-ai/cordis'
++import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
++import type { InvariantFailure, InvariantInstaller } from '@deepseek-ai/dsh-invariants'
++
++const PACKAGE_NAME = '@deepseek-ai/dsh-session-axis-enforcement'
++
++/** Cordis companion plugin name. */
++export const name = 'session-axis-enforcement-invariant'
++/** Service required before the companion can reserve package ownership. */
++export const inject = ['invariants']
++
++const ALLOWED_KEYS = ['state', 'source', 'turnRef', 'verdict'] as const
++
++function isNonNegativeInt(value: unknown): value is number {
++  return Number.isSafeInteger(value) && (value as number) >= 0
++}
++
++/** Validate one surface-event payload: envelope, exact key set, value domains. */
++function validateAxisMoved(value: unknown, fail: InvariantFailure): void {
++  if (typeof value !== 'object' || value === null) {
++    fail('fractal/axis-moved payload must be an object')
++    return
++  }
++  const event = value as Record<string, unknown>
++  const keys = Object.keys(event).sort()
++  for (const key of keys) {
++    if (!(ALLOWED_KEYS as readonly string[]).includes(key)) {
++      fail(`fractal/axis-moved carries unexpected key ${JSON.stringify(key)}`)
++    }
++  }
++  for (const key of ALLOWED_KEYS) {
++    if (!Object.hasOwn(event, key)) fail(`fractal/axis-moved is missing ${JSON.stringify(key)}`)
++  }
++  if (event.state !== 'mechanical' || event.source !== 'mechanical') {
++    fail('fractal/axis-moved envelope must be state/source mechanical')
++  }
++  if (event.verdict !== 'MOVING') {
++    fail(`fractal/axis-moved verdict must be 'MOVING', got ${JSON.stringify(event.verdict)}`)
++  }
++  if (!isNonNegativeInt(event.turnRef)) {
++    fail('fractal/axis-moved turnRef must be a non-negative int')
++  }
++}
++
++/** Validate the package-owned event fields and ignore unrelated events. */
++function validateEvent(event: SessionEvent, fail: InvariantFailure): void {
++  if (event.type === 'fractal/axis-moved') validateAxisMoved(event.data, fail)
++}
++
++/** Install validation for loaded and newly appended surface events. */
++const install: InvariantInstaller = Object.assign((ctx: Context, fail: InvariantFailure) => {
++  for (const session of ctx.sessions.list()) {
++    for (const event of session.events) validateEvent(event, fail)
++  }
++  ctx.on('internal/dispatch', (_mode, eventName, args) => {
++    if (eventName !== 'session/event') return
++    const event = (args as [Session, SessionEvent])[1]
++    validateEvent(event, fail)
++  }, { global: true })
++}, { inject: ['sessions'] })
++/* jscpd:ignore-end */
++
++/**
++ * Register the axis-enforcement invariant companion.
++ * @param ctx - Cordis context carrying the invariant service.
++ * @returns the installed registration's disposer after setup succeeds.
++ */
++export const apply = (ctx: Context): Promise<() => void> =>
++  Promise.resolve(ctx.invariants.register(PACKAGE_NAME, install))
+diff --git a/packages/session/session-axis-enforcement/tests/axis-enforcement.spec.ts b/packages/session/session-axis-enforcement/tests/axis-enforcement.spec.ts
+new file mode 100644
+index 0000000..2a37c4a
+--- /dev/null
++++ b/packages/session/session-axis-enforcement/tests/axis-enforcement.spec.ts
+@@ -0,0 +1,229 @@
++/**
++ * The axis-check enforcement seam (build step 4): the single reader of the fold
++ * verdict and its one sanctioned action. Covers:
++ *   (a) enforcement-fires — a real fork descent with a MOVING child refuses the
++ *       child's return (aborted, not completed) and lands the structure-only
++ *       `fractal/axis-moved` surface event in the child's log;
++ *   (b) stasis-flows — a STASIS child changes nothing (no surface event, no
++ *       abort), and a fresh start (null verdict) changes nothing;
++ *   (d) fail-closed (runtime) — the aborted turn yields no attested artifact.
++ * Mirrors the fork-descent harness (subagent-fork-in-process/tests/
++ * multi-subagent.spec.ts), the fused-dispatch harness (core/agent/tests/
++ * agent.spec.ts), and the projection harness (centrifuge.spec.ts).
++ */
++
++import { describe, expect, it, vi } from 'vitest'
++import { Context } from '@deepseek-ai/cordis'
++import { createUserMessage } from '@deepseek-ai/dsh-llm'
++import { SessionId } from '@deepseek-ai/dsh-session'
++import type { Session } from '@deepseek-ai/dsh-session'
++import SessionStore from '@deepseek-ai/dsh-session'
++import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
++import Centrifuge, { foldUnit } from '@deepseek-ai/dsh-session-projection-centrifuge'
++import { agentEvents, Inbox } from '@deepseek-ai/dsh-agent'
++import type { Agent, AgentCancelCause } from '@deepseek-ai/dsh-agent'
++import AgentLoop from '@deepseek-ai/dsh-agent-loop'
++import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
++import SubagentRuntime, { type SubagentStartRequest } from '@deepseek-ai/dsh-subagent'
++import * as Fork from '@deepseek-ai/dsh-subagent-fork-in-process'
++import Enforcement, { AXIS_DRIFT_REASON } from '@deepseek-ai/dsh-session-axis-enforcement'
++import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
++
++/** A human claim (`user/message` with a `user` source). */
++function humanClaim(session: Session, text = 'hi'): void {
++  session.append('user/message', createUserMessage({
++    content: [{ type: 'text', text }],
++    source: { kind: 'user' },
++  }), { surfaceOp: 'append' })
++}
++
++function gateX(session: Session, anchor: number, delta: number[] = []): void {
++  session.append('fractal/gate-x', {
++    gate: 'x', state: 'mechanical', source: 'mechanical', turnRef: 0, claimRef: anchor,
++    field: { anchor }, delta,
++  })
++}
++
++function gateB(session: Session, anchor: number): void {
++  session.append('fractal/gate-b', {
++    gate: 'b', state: 'mechanical', source: 'mechanical', turnRef: 0, claimRef: anchor,
++    artifactRef: anchor, nextAxis: { field: { anchor }, delta: [] }, nextClaimRef: '',
++  })
++}
++
++/** A minimal agent bound to a hand-built session, with an observable cancel. */
++function stubAgent(session: Session, cancel: (cause: AgentCancelCause) => void): Agent {
++  return {
++    id: session.id,
++    options: {},
++    session,
++    inbox: new Inbox(session, { inserted: () => {}, discarded: () => {}, claimed: () => {} }),
++    status: 'idle',
++    ctx: new Context(),
++    send: () => {},
++    followup: () => {},
++    steer: () => ({ outcome: Promise.resolve({ status: 'rejected' as const }) }),
++    inject: () => {},
++    cancel,
++    runMaintenance: task => task(new AbortController().signal),
++    whenIdle: () => Promise.resolve(),
++  }
++}
++
++/** Direct-listener harness: session + projection registry + fold + enforcement. */
++async function listenerHarness(): Promise<Context> {
++  const ctx = new Context()
++  await ctx.plugin(SessionStore)
++  await ctx.plugin(SessionProjectionRegistry)
++  ctx.sessionProjections.register(foldUnit())
++  await ctx.plugin(Enforcement)
++  return ctx
++}
++
++/** A parent with one completed turn whose gate-b hands off `parentClaim`. */
++function parentWithHandoff(ctx: Context): { parent: Session; parentClaim: number } {
++  const parent = ctx.sessions.create()
++  parent.append('turn/start', { turn: 1 })
++  humanClaim(parent, 'parent question')
++  const parentClaim = parent.seq - 1
++  gateX(parent, parentClaim)
++  gateB(parent, parentClaim)
++  parent.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
++  return { parent, parentClaim }
++}
++
++describe('the enforcement listener (the single reader of the verdict)', () => {
++  it('(a) MOVING refuses the return: surface event + abort', async () => {
++    const ctx = await listenerHarness()
++    const { parent } = parentWithHandoff(ctx)
++    const child = ctx.sessions.fork(parent)
++    child.append('turn/start', { turn: 1 })
++    humanClaim(child, 'child question')
++    const childClaim = child.seq - 1
++    gateX(child, childClaim) // the child's own field anchor drifts from the parent's handoff
++
++    const cancel = vi.fn<(cause: AgentCancelCause) => void>()
++    const agent = stubAgent(child, cancel)
++    await agentEvents(ctx, agent).serial('agent/turn-stopping', {
++      turn: 1, signal: new AbortController().signal,
++    })
++
++    const axis = child.events.find(event => event.type === 'fractal/axis-moved')
++    expect(axis).toBeTruthy()
++    expect(axis?.data).toEqual({
++      state: 'mechanical',
++      source: 'mechanical',
++      turnRef: child.events.findLast(event => event.type === 'turn/start')?.seq,
++      verdict: 'MOVING',
++    })
++    expect(cancel).toHaveBeenCalledWith({ kind: 'hook', reason: AXIS_DRIFT_REASON })
++  })
++
++  it('(b) STASIS changes nothing: no surface event, no abort', async () => {
++    const ctx = await listenerHarness()
++    const { parent, parentClaim } = parentWithHandoff(ctx)
++    const child = ctx.sessions.fork(parent)
++    child.append('turn/start', { turn: 1 })
++    humanClaim(child, 'child question')
++    // STASIS: the child declares the SAME field anchor as the parent's handoff,
++    // but a different delta set (fields equal, surfaces differ).
++    gateX(child, parentClaim, [7])
++
++    const cancel = vi.fn<(cause: AgentCancelCause) => void>()
++    const agent = stubAgent(child, cancel)
++    await agentEvents(ctx, agent).serial('agent/turn-stopping', {
++      turn: 1, signal: new AbortController().signal,
++    })
++
++    expect(child.events.some(event => event.type === 'fractal/axis-moved')).toBe(false)
++    expect(cancel).not.toHaveBeenCalled()
++  })
++
++  it('a fresh start (null verdict) changes nothing', async () => {
++    const ctx = await listenerHarness()
++    const session = ctx.sessions.create()
++    session.append('turn/start', { turn: 1 })
++    humanClaim(session, 'fresh question')
++    gateX(session, session.seq - 1) // no seed boundary → no handoff → null verdict
++
++    const cancel = vi.fn<(cause: AgentCancelCause) => void>()
++    const agent = stubAgent(session, cancel)
++    await agentEvents(ctx, agent).serial('agent/turn-stopping', {
++      turn: 1, signal: new AbortController().signal,
++    })
++
++    expect(session.events.some(event => event.type === 'fractal/axis-moved')).toBe(false)
++    expect(cancel).not.toHaveBeenCalled()
++  })
++})
++
++describe('a real fork descent (subagent-fork-in-process)', () => {
++  async function descentHarness() {
++    const ctx = new Context()
++    await mountAgentLoopTestDependencies(ctx)
++    await ctx.plugin(SessionProjectionRegistry)
++    await ctx.plugin(Centrifuge)
++    await ctx.plugin(Enforcement)
++    await ctx.plugin(AgentLoop, { agents: [] })
++    await ctx.plugin(SubagentRuntime)
++    await ctx.plugin(Fork, { providerName: 'fork' })
++    ctx.llm.registerAdapter(['mock'], new MockAdapter([
++      textResponse('parent turn one'),
++      textResponse('child reply'),
++    ]))
++    const parent = ctx.agentLoop.create(SessionId('parent'), { provider: 'mock', model: 'mock' })
++    return { ctx, parent }
++  }
++
++  function start(
++    ctx: Context,
++    provider: string,
++    request: Omit<SubagentStartRequest, 'signal'> & { signal?: AbortSignal },
++  ) {
++    return ctx.subagents.start(provider, { signal: request.signal ?? new AbortController().signal, ...request })
++  }
++
++  it('(a) a MOVING child aborts its return and lands the structure-only surface event', async () => {
++    const { ctx, parent } = await descentHarness()
++
++    parent.followup(createUserMessage({ content: [{ type: 'text', text: 'parent q1' }], source: { kind: 'user' } }))
++    await parent.whenIdle()
++
++    const forkRun = await start(ctx, 'fork', { prompt: [{ type: 'text', text: 'fork task' }], parent })
++    const forkResult = await forkRun.result
++    const forkChild = ctx.agents.get(forkRun.id)!
++
++    // The child's return was refused: the run stops aborted, never completed.
++    expect(forkResult.stopReason).toBe('aborted')
++
++    // The surface event landed, structure-only, inside the child's log.
++    const axisEvents = forkChild.session.events.filter(event => event.type === 'fractal/axis-moved')
++    expect(axisEvents).toHaveLength(1)
++    const surface = axisEvents[0]!
++    expect(Object.keys(surface.data).sort()).toEqual(['source', 'state', 'turnRef', 'verdict'])
++    expect(surface.data).toMatchObject({ state: 'mechanical', source: 'mechanical', verdict: 'MOVING' })
++    expect(Number.isSafeInteger(surface.data.turnRef)).toBe(true)
++
++    // The child's turn refused the return: aborted, with the fixed hook cause.
++    const turnEnd = forkChild.session.events.findLast(event => event.type === 'turn/end')
++    expect(turnEnd?.data.reason).toEqual({ kind: 'aborted', reason: { kind: 'hook', reason: AXIS_DRIFT_REASON } })
++
++    // (d) fail-closed: the aborted turn yields no attested artifact.
++    const attestation = forkChild.session.events.filter(event =>
++      event.type.startsWith('approval/') || event.type.startsWith('command/') || event.type.startsWith('permission/'))
++    expect(attestation).toHaveLength(0)
++
++    await forkRun.dispose()
++  })
++
++  it('the parent (fresh start) is unaffected by its own turn-stopping', async () => {
++    const { parent } = await descentHarness()
++    parent.followup(createUserMessage({ content: [{ type: 'text', text: 'parent q1' }], source: { kind: 'user' } }))
++    await parent.whenIdle()
++
++    // The parent's own log carries no surface event and its turn completed.
++    expect(parent.session.events.some(event => event.type === 'fractal/axis-moved')).toBe(false)
++    const turnEnd = parent.session.events.findLast(event => event.type === 'turn/end')
++    expect(turnEnd?.data.reason).toEqual({ kind: 'completed' })
++  })
++})
+diff --git a/packages/session/session-axis-enforcement/tests/axis-invariant.spec.ts b/packages/session/session-axis-enforcement/tests/axis-invariant.spec.ts
+new file mode 100644
+index 0000000..51d96ca
+--- /dev/null
++++ b/packages/session/session-axis-enforcement/tests/axis-invariant.spec.ts
+@@ -0,0 +1,68 @@
++// (e) structure-only: the `fractal/axis-moved` surface event carries no
++// reconstructable content — asserted through the package's invariant companion,
++// which validates the write-time shape (mechanical envelope, exact key set,
++// MOVING verdict domain) and refuses any payload that carries content.
++//
++// Mirrors packages/session/session-title/tests/invariant.spec.ts (manual
++// invariant tree: the companion and the invariant service are mounted
++// explicitly, so the write-time check is exercised deterministically).
++import { describe, expect, it } from 'vitest'
++import { Context } from '@deepseek-ai/cordis'
++import * as AxisEnforcementInvariantCompanion from '@deepseek-ai/dsh-session-axis-enforcement/invariant'
++import InvariantRegistry, { InvariantError } from '@deepseek-ai/dsh-invariants'
++import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
++
++async function setup(): Promise<Context> {
++  const ctx = new Context()
++  await ctx.plugin(SessionStore)
++  await ctx.plugin(InvariantRegistry, { enabled: true })
++  await ctx.plugin(AxisEnforcementInvariantCompanion)
++  return ctx
++}
++
++describe('fractal/axis-moved structure-only invariant', () => {
++  it('accepts the structure-only envelope (mechanical, MOVING, int turnRef)', async () => {
++    const ctx = await setup()
++    const session = ctx.sessions.create(SessionId('axis-invariant-valid'))
++    expect(() => {
++      session.append('fractal/axis-moved', {
++        state: 'mechanical', source: 'mechanical', turnRef: 0, verdict: 'MOVING',
++      })
++    }).not.toThrow()
++    expect(session.events.at(-1)?.type).toBe('fractal/axis-moved')
++  })
++
++  it('rejects a payload that carries reconstructable content', async () => {
++    const ctx = await setup()
++    const session = ctx.sessions.create(SessionId('axis-invariant-content'))
++    const malformed = {
++      state: 'mechanical', source: 'mechanical', turnRef: 0, verdict: 'MOVING',
++      content: 'drifted text', prompt: 'the question that drifted',
++    }
++    expect(() => {
++      // Cast: a non-type-safe writer (or a forward-compat event) must still be
++      // refused before the log changes.
++      session.append('fractal/axis-moved', malformed as never)
++    }).toThrow(expect.objectContaining<Partial<InvariantError>>({
++      code: 'INVARIANT',
++      packageName: '@deepseek-ai/dsh-session-axis-enforcement',
++    }))
++    expect(session.seq).toBe(0)
++  })
++
++  it('rejects a non-MOVING verdict and a non-mechanical envelope', async () => {
++    const ctx = await setup()
++    const session = ctx.sessions.create(SessionId('axis-invariant-domain'))
++    expect(() => {
++      session.append('fractal/axis-moved', {
++        state: 'mechanical', source: 'mechanical', turnRef: 0, verdict: 'STASIS',
++      } as never)
++    }).toThrow(/verdict must be 'MOVING'/)
++    expect(() => {
++      session.append('fractal/axis-moved', {
++        state: 'attested', source: 'emergent', turnRef: 0, verdict: 'MOVING',
++      } as never)
++    }).toThrow(/envelope must be state\/source mechanical/)
++    expect(session.seq).toBe(0)
++  })
++})
+diff --git a/packages/session/session-axis-enforcement/tsconfig.json b/packages/session/session-axis-enforcement/tsconfig.json
+new file mode 100644
+index 0000000..c35ff92
+--- /dev/null
++++ b/packages/session/session-axis-enforcement/tsconfig.json
+@@ -0,0 +1,30 @@
++{
++  "extends": "../../../tsconfig.base.json",
++  "compilerOptions": {
++    "rootDir": "src",
++    "outDir": "lib/types"
++  },
++  "include": [
++    "src"
++  ],
++  "references": [
++    {
++      "path": "../../../vendor/cordis"
++    },
++    {
++      "path": "../../core/session"
++    },
++    {
++      "path": "../../core/agent"
++    },
++    {
++      "path": "../session-projection"
++    },
++    {
++      "path": "../session-projection-centrifuge"
++    },
++    {
++      "path": "../../runtime-diagnostics/invariants"
++    }
++  ]
++}
+diff --git a/tsconfig.base.json b/tsconfig.base.json
+index ee07294..3a9fd04 100644
+--- a/tsconfig.base.json
++++ b/tsconfig.base.json
+@@ -58,6 +58,7 @@
+       "@deepseek-ai/dsh-session-projection/types": ["./packages/session/session-projection/src/types.ts"],
+       "@deepseek-ai/dsh-session-projection-centrifuge": ["./packages/session/session-projection-centrifuge/src/index.ts"],
+       "@deepseek-ai/dsh-session-projection-centrifuge/types": ["./packages/session/session-projection-centrifuge/src/types.ts"],
++      "@deepseek-ai/dsh-session-axis-enforcement": ["./packages/session/session-axis-enforcement/src/index.ts"],
+       "@deepseek-ai/dsh-tool-todo/types": ["./packages/todo/tool-todo/src/types.ts"],
+       "@deepseek-ai/dsh-tool-todo/client": ["./packages/todo/tool-todo/src/client.ts"],
+       "@deepseek-ai/dsh-session-title/types": ["./packages/session/session-title/src/types.ts"],
+diff --git a/tsconfig.host.json b/tsconfig.host.json
+index 701dfdf..d5d9afd 100644
+--- a/tsconfig.host.json
++++ b/tsconfig.host.json
+@@ -140,6 +140,7 @@
+     { "path": "./packages/session/session-persistence-sqlite" },
+     { "path": "./packages/session/session-projection" },
+     { "path": "./packages/session/session-projection-centrifuge" },
++    { "path": "./packages/session/session-axis-enforcement" },
+     { "path": "./packages/session/session-projection-cache" },
+     { "path": "./packages/session/session-stats" },
+     { "path": "./packages/session-query/session-query" },

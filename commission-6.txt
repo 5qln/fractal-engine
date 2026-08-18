@@ -1,0 +1,51 @@
+COMMISSION #6 — BUILD STEP 4: THE AXIS CHECK ENFORCEMENT (stop-and-surface)
+
+You are the builder in the fractal-engine build. Steps 1–3 are CLOSED and committed — the harness checkout at /home/deploy/deepseek-harness is at 7a7c424 ("fractal-engine: centrifuge projection domain + signature card (build step 3)"): boot gate, five gate events in the turn bracket, and the centrifuge projection domain with the signature card (fractal/fold + fractal/assembly units, fractal/card checkpoint, verdict COMPUTED but read by nothing). Step 4 opens now, per DESIGN.md §5 + §7: the machine acts on the verdict for the FIRST time — and the ONLY sanctioned action is stop-and-surface. Steps 5–7 (hold doctrine, classifier, modes) are LATER commissions — do not build them.
+
+THE SPEC (authoritative, read fully):
+- /home/deploy/fractal-engine/DESIGN.md — §5 (the axis check), §7 (axis tokens, exact verdicts, catch order), skim the rest.
+- /home/deploy/fractal-engine/round-3-verification.md — what step 3 built and proved, incl. deviations D1–D5 and amendments A6–A9.
+- /home/deploy/fractal-engine/build/centrifuge/design-note.md — YOUR OWN step-3 design: the fold/assembly units, card schema, computeVerdict. Read it — step 4 builds ON it, never re-derives it.
+- /home/deploy/fractal-engine/THE-ONE-RULE.md, xyzab-one-flow.md, kernel.txt (sealed feaa46b4…859b, do not modify).
+
+SCOPE — build ONLY these, nothing else:
+1. THE ENFORCEMENT SEAM — the one sanctioned action: MOVING → stop-and-surface. At a sub-cell's return, if the child's axis does not sit on the parent's axis (verdict MOVING from computeVerdict), the machine: (a) STOPS the descent — refuses the return via the real `agent/turn-stopping` seam; (b) SURFACES the drift — a durable log-only session event (no SurfaceOp), structure-only, state/source mechanical; (c) FAILS CLOSED — grants nothing, attests nothing; the drift is logged, un-papered, waiting for the human.
+2. STASIS = HEALTH — nothing blocks; content moves, axis held. The negative case must be proven: a STASIS verdict changes NOTHING in the turn's flow.
+3. THE ONLY-READER RULE — outside computeVerdict (fold unit), the verdict may be read by EXACTLY ONE code path: the single enforcement listener. Update the step-3 static test (d)'s scope accordingly: "no code reads the verdict and branches on it, except the single enforcement path."
+4. NOTHING ELSE. No hold machinery (step 5), no classifier (step 6), no modes (step 7), no x-gate confirmation surface (scoped separately with the attester — see the design-note requirement below).
+
+VERIFIED ANCHORS (Hermes verified these against the checkout at 7a7c424 TODAY; do not re-litigate):
+- `agent/turn-stopping` EXISTS. Signature: packages/core/agent/src/runtime-types.ts:278 — 'agent/turn-stopping'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<void> | void. Dispatched serially in the loop: packages/core/agent-loop/src/agent.ts:342 — `await this.dispatch.serial('agent/turn-stopping', { turn, signal })` — ONLY when the turn is about to return (turnEnds && inbox.nextStep.length === 0), immediately followed by `signal.throwIfAborted()` (line 343). Aborting the signal throws into the loop's catch → `turnEnds = { kind: 'aborted', reason: signal.reason as AgentCancelCause }` (~346–350) — the turn dies aborted; the post-loop gate-b (364), card (381), and turn/end (428) never emit. That is the refusal: no silent return.
+- Listener precedent: packages/core/agent/tests/agent.spec.ts:326 (serial dispatch with { agent, turn, signal }) and packages/core/agent-loop/tests/interception.spec.ts:214 (listeners can steer at turn-stopping).
+- The verdict: computeVerdict(handoff, declared) exported at packages/session/session-projection-centrifuge/src/index.ts:58; the fold view assembles the card at :261. Projection read face: snapshot(session): ProjectionSnapshot at packages/session/session-projection/src/index.ts:248. VERIFY your exact read path (how the enforcement listener reaches the fold's verdict at turn-stopping time) against the real sources and cite file:line.
+- Gate-x: agent.ts:307 — the machine emits `field: { anchor: claimRef }` and `delta: []` ONLY; the comment at ~302 says mode (inherited/anchored) is the human's x-gate confirmation (DESIGN.md §7) and is NOT emitted. Your design note must address this: at fresh starts there is no mechanical false-declaration to catch (the anchor is the claim's own seq); mode stays human-only. Document it — do NOT build anything for it.
+- Descent: subagents fork sessions (SessionStore.fork — verify the exact API in the real sources) and session/end-seed events bound each level (the assembly unit already reads them). A sub-cell's return = the child session's turn-stopping. Design your enforcement so the child's fold verdict (child's declared field vs the parent's handed axis) is what's checked at the child's return. Cite the real fork/seed-boundary machinery.
+- New event types: BOTH packages/core/session/src/types.ts (SessionEventMap, log-only — NO SurfaceOp) AND packages/core/session/src/known-event-types.ts (generated file, byte-equivalent of gen-persistence-catalog). Precedent: step 3's patch specs. Your surface event (propose the name under the fractal/ namespace, e.g. fractal/axis-moved) is log-only, exactly like fractal/gate-* and fractal/card.
+- Package lessons from step 3 (A6–A9, all execution-only — RESPECT THEM): a new package needs the composite reference in tsconfig.host.json AND paths entries in tsconfig.base.json; every package under test needs an src/invariant.ts companion (the vitest host refuses to mount packages without one) — your surface event needs its own invariant validation (structure-only envelope, verdict domain, no reconstructable content); test scripts must `export` env vars (`: "${VAR:=…}"` assigns without exporting — the A9 bug); package-local project graphs only see merges from packages they reference (your enforcement package imports the centrifuge + session-projection packages — reference both).
+- Event reachability: verify how a plugin package's context can subscribe to `agent/turn-stopping` (check packages/core/scope/src/scoped-events.generated.ts:22 and how the invariant companion's global `internal/dispatch` subscription works) — cite the mechanism you use, file:line.
+
+THE THREE PROHIBITIONS (still binding, by construction):
+a. The machine NEVER attests — the enforcement path touches NO attestation channel (approval, userQuestions, commands, standing policy). Fail-closed = grants nothing; it is NOT a denial narration.
+b. The machine NEVER acts on MOVING beyond stop-and-surface — abort + log + wait. No retries, no self-correction, no re-declaration, no auto-continuation. The one reader, the one action.
+c. The machine NEVER stores content — the surface event and any enforcement state carry refs/counts/verdicts ONLY.
+
+DELIVERABLES — write ONLY into /home/deploy/fractal-engine/build/axis/ (you have read access to the whole checkout; write scope is that directory only):
+1. design-note.md — the enforcement design: the listener (registration site + scope, cited), the verdict read path (cited), the abort mechanics (cited), the surface event schema (exact field names + types, structure-only), the STASIS no-op proof sketch, every deviation from DESIGN.md with its forcing reason, and the x-gate/mode note (human-only, scoped separately with the attester).
+2. Patch specs — one .patch-spec.md per target file, format: "ANCHOR (verbatim) + INSERT BEFORE/AFTER", ADDITIVE ONLY — no deletions, no reordering of existing code. Every anchor must exist verbatim in the checkout at 7a7c424 — grep the real files before writing each anchor. Include the new SessionEventMap + known-event-types additions, any new package files (with the A6 build-graph entries), and the enforcement listener registration.
+3. Test battery in build/axis/test/ — falsifiable, runnable by Hermes against the patched checkout. Mirror build/centrifuge/test/ patterns (zstd session logs, `type` field, zero-based seq) and the env-export fix. Tests required:
+   (a) enforcement-fires — a real descent with a MOVING child (differing field) → the child's turn refuses the return (aborted, no normal turn/end) + the surface event lands, structure-only, inside the child's log;
+   (b) stasis-flows — a STASIS child → the turn returns normally (card emitted, no surface event, no abort);
+   (c) only-sanctioned-reader — static: the verdict is read only by computeVerdict and the single enforcement listener (scope-updated test (d) from step 3);
+   (d) fail-closed — no approval/userQuestions/commands/standing-policy reference from the enforcement path; an aborted turn yields no attested artifact;
+   (e) structure-only — the surface event's schema carries no reconstructable content (assert via the invariant companion);
+   (f) regression — seal gate, turn bracket, card battery still green after your patch.
+
+HONESTY RULES (standing, non-negotiable):
+- You cannot execute. Never claim any test "passed" — they are proposals; Hermes runs them. Design them so failure output pinpoints file:line and the exact event sequence.
+- Cite file + section for every design claim. Deviations from DESIGN.md only where the real machinery forces them; log each in design-note.md.
+- You do not apply patches and you do not run the checkout. You write; Hermes applies, runs, and reports evidence.
+- The machine never attests — that prohibition binds you too: no claim that the build is correct beyond what the tests, run by Hermes, prove.
+- Headless stays headless.
+- Change nothing outside build/axis/.
+
+END YOUR ANSWER WITH: the list of files you wrote, the enforcement listener's registration + verdict read path (file:line), the surface event schema as you defined it (exact field names), the abort path (file:line), every deviation from DESIGN.md with its forcing reason, and the exact scope you propose for the x-gate confirmation note.

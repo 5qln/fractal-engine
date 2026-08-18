@@ -1,0 +1,54 @@
+Build step 4 is written — the axis-check enforcement seam (stop-and-surface), additive-only, nothing else. All 16 files land inside `/home/deploy/fractal-engine/build/axis/`. These are **proposals**; Hermes applies the patches, runs the battery, and reports the evidence. I claim nothing "passed."
+
+## What the design does (one sentence)
+
+A single listener on `agent/turn-stopping` reads the fold's verdict through the projection snapshot; on MOVING it appends the log-only `fractal/axis-moved` surface event and calls `agent.cancel({ kind: 'hook', reason: 'fractal-axis-drift' })`; STASIS/recast/null change nothing.
+
+## Files written (16)
+
+`build/axis/`
+- `design-note.md`
+- `README.md`
+- `axis-enforcement-index.ts` → new package `src/index.ts`
+- `axis-enforcement-invariant.ts` → new package `src/invariant.ts`
+- `axis-enforcement.spec.ts` → new package `tests/axis-enforcement.spec.ts`
+- `axis-invariant.spec.ts` → new package `tests/axis-invariant.spec.ts`
+- `patch-specs/session-types.patch-spec.md`
+- `patch-specs/known-event-types.patch-spec.md`
+- `patch-specs/tsconfig-host.patch-spec.md`
+- `patch-specs/tsconfig-base.patch-spec.md`
+- `patch-specs/base-bundle.patch-spec.md`
+- `patch-specs/axis-enforcement-package.patch-spec.md`
+- `test/check-static.sh`
+- `test/test-unit-axis.sh`
+- `test/test-regression.sh`
+- `test/README.md`
+
+## Enforcement listener registration + verdict read path (file:line)
+
+- **Registration:** `axis-enforcement-index.ts:56-76` — `apply` returns `ctx.inject(['sessionProjections'], …)` and registers `projectionCtx.on('agent/turn-stopping', ({ agent }) => …)` at `:58`. The event is `agent/turn-stopping` (runtime-types.ts:278), dispatched serially at `agent-loop/src/agent.ts:342`, routing subject `args[0].agent` (scoped-events.generated.ts:22); the listener is untagged so `scopeTarget` admits it globally (scope/src/index.ts:170-185). Listener precedent: agent-loop/tests/interception.spec.ts:214.
+- **Read path:** `snapshot(agent.session).values['fractal/fold'].verdict` (`axis-enforcement-index.ts:61`) → `snapshot(session)` at `session-projection/src/index.ts:248` → `FractalCard.verdict` → `computeVerdict` (centrifuge `src/index.ts:58`), assembled at `:261`.
+
+## Surface event schema (exact field names)
+
+`fractal/axis-moved` — log-only, no `SurfaceOp`, four fields only:
+- `state: 'mechanical'`
+- `source: 'mechanical'`
+- `turnRef: number` (the child's enclosing `turn/start` seq)
+- `verdict: 'MOVING'` (fixed literal)
+
+Structure-only: refs + literals, no reconstructable content. The invariant companion enforces the exact key set, mechanical envelope, and `'MOVING'` domain.
+
+## Abort path (file:line)
+
+`agent.cancel({ kind: 'hook', reason: AXIS_DRIFT_REASON })` (`axis-enforcement-index.ts:73`) → `this.phase.abort.abort(cause)` (`agent-loop/src/agent.ts:143-149`) → the loop's `signal.throwIfAborted()` (`agent.ts:343`) throws `signal.reason` into the catch → `turnEnds = { kind: 'aborted', reason }` (`agent.ts:348-352`). **Correction to the commission's anchor, documented in design-note §3/D8:** gate-b (370), card (414), and turn/end (428) live in the `finally` (`agent.ts:362-432`) and DO emit on abort — the observable refusal is `turn/end.reason.kind === 'aborted'` (and the subagent seam's `stopReason: 'aborted'`), not the absence of turn/end.
+
+## Deviations from DESIGN.md (each with forcing reason)
+
+- **D6** — the surface event carries verdict + turnRef, not the two drifted field anchors. Forcing reason: the anchors are already durable in the log (parent gate-b handoff, child gate-x field); copying them out would be a second read of drift details, violating "one reader, one action" and prohibition (c).
+- **D7** — at mechanical emission every real descent is MOVING; STASIS is only provable at the unit level. Forcing reason: the loop driver emits `field.anchor = claimRef` (own claim, agent.ts:307-315) and its gate-b handoff carries the parent's own claim (agent.ts:377) — it does not implement §7's byte-exact inheritance (a later commission's ∞0′ handoff). Step 4 honestly enforces the drift the fold computes.
+- **D8** — the refusal is an aborted `turn/end`, not a silent skip of boundary events. Forcing reason: the abort rethrow cannot skip the `finally`.
+
+## Exact scope proposed for the x-gate confirmation note
+
+The x-gate confirmation surface — `mode` emission (`inherited`/`anchored`), the human's x-gate confirmation, and the fresh-start false-declaration catch (DESIGN.md §7 line 51) — is **deferred to the attester-facing commission and is OUT of build step 4**. Step 4 only documents that fresh starts carry no mechanically catchable false-declaration (the emitted `anchor` is the claim's own seq, so `verdict: null` → no-op) and that `mode` stays human-only. Nothing for it was built.
