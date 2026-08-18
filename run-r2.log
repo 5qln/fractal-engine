@@ -1,0 +1,49 @@
+All work is done. Here is the commission summary.
+
+## (1) Part A fixes, file by file
+
+**`build/test/test-seal-gate.sh`**
+- **A1 — flag order**: launcher flags moved before the task arg: `pnpm dsh --patch "$PATCH" --profile headless "$TASK"` (was `--profile headless "$TASK" --patch ...`).
+- **A3 — tree-level fail-closed**: added a hard assertion that the tamper log contains `plugin tree failed to load` (the whole boot fails closed, not just the plugin) — exits 1 if absent.
+- **A3 — tolerant bytes grep**: `bytes=2[0-9][0-9] \(expected 217\)` → `bytes=[0-9]+ \(expected 217\)` (only `expected 217` is pinned; the 217→219 decode shift is correct behavior).
+
+**`build/test/test-turn-bracket.sh`**
+- **A1 — flag order**: same fix — `pnpm dsh --patch "$PATCH" --profile headless "$TASK"`.
+
+**`build/test/check-turn-bracket.mjs`**
+- **A2 — zstd + type field**: detects Zstandard magic (`28 B5 2F FD`) and decompresses with `/usr/bin/zstd -dc` (`ZSTD_BIN` overridable); parses each JSONL line with `JSON.parse` and reads the `type` field (no substring matching). Reports `turn/start`/`turn/end`/each gate as event position or `MISSING`.
+
+All three syntax-checked (`node --check`, `bash -n`) — pass. No harness file was modified.
+
+## (2) Part B plan + every anchor (real file:line)
+
+**Plan** — `build/harness-patch/README.md`. Three additive files: `types.ts` (SessionEventMap members), `known-event-types.ts` (known vocabulary), `agent.ts` (field + reset + five emit sites). Mapping: **x** S→G after `user/message`, **y** G→Q after `assistant/message`, **z** Q→P at the tool-call guard, **a** P→V before `step/end`, **b** V→next S before `turn/end`; a per-turn `emitted` set enforces "exactly once". References are event **seq numbers**; `state`/`source` emitted `'mechanical'`.
+
+**Per-file specs** (anchors verified verbatim against the checkout this session):
+
+- **`build/harness-patch/session-types.patch-spec.md`** — `packages/core/session/src/types.ts`
+  - T1 `FractalGateBase<G>` before `export interface SessionEventMap {` (line **236**)
+  - T2 five `fractal/gate-*` members before the map's closing `}` (after `'session/end-seed'`, line **332**)
+- **`build/harness-patch/known-event-types.patch-spec.md`** — `packages/core/session/src/known-event-types.ts`
+  - K1 five strings after `'feedback/record'` (line **33**), before `'goal/change'` (line **34**)
+- **`build/harness-patch/agent-loop.patch-spec.md`** — `packages/core/agent-loop/src/agent.ts`
+  - A1 field after `private readonly runtimeContext` (line **79**)
+  - A2 reset after the `turn/start` catch `}` (line **258**), before `phase.turn = turn` (line **259**)
+  - A3 gate-x after the `user/message` for-loop `}` (line **284**)
+  - A4 gate-y after the `assistant/message` append `)` (line **390**)
+  - A5 gate-z after `if (toolCalls.length === 0) return …` (line **394**)
+  - A6 gate-a after the `turnEnds = stepEnd` line (line **290**), before `} finally {`
+  - A7 gate-b before `this.session.append('turn/end', …)` (line **319**)
+- **`build/harness-patch/turn-bracket-after-patch.md`** — post-patch pass criteria and failure table.
+
+**B3 pass criteria**: `turn/start` and `turn/end` present; all five `fractal/gate-*` present exactly once each, ordered x<y<z<a<b, all inside the bracket; `test-turn-bracket.sh` exits 0.
+
+## (3) Open points for Hermes
+
+1. **Reference type `string` → `number`**: the spec's `turnRef`/`claimRef`/`patternRef`/… are typed `string`, but the host's only durable event reference is the numeric `seq` (`types.ts:408`). The patch uses `number`. Confirm the schema adjustment.
+2. **`x.field.mode` not mechanically determinable**: inherited-vs-anchored is the human's x-gate confirmation (DESIGN.md §7); emitted as `{ anchor }` only, `mode` declared optional.
+3. **No mechanical source for `resonanceRef`, `gradientRef`, `nextAxis`, `nextClaimRef`** (and `x.delta`): emitted empty/minimal; semantic content is the fractal layer's job, never invented by the loop driver.
+4. **Multi-step (tool-looping) turns**: "exactly once per turn" is enforced by the `emitted` set (first-traversal wins). Whether a tool loop should instead emit a fresh sub-chain per step is a doctrine question (DESIGN.md §2) — the patch implements the once-per-turn reading; confirm.
+5. **`known-event-types.ts` is generated**: the patch edits it additively as the byte-equivalent of `pnpm run gen-persistence-catalog`; Hermes may run the generator and diff.
+
+Machine proposes; human attests. Nothing was executed against the live harness, and I claim no verification beyond reading the checkout source.

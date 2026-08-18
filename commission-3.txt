@@ -1,0 +1,20 @@
+COMMISSION #3 — CORRECTION ROUND (agent-loop patch spec only)
+
+Hermes verified every anchor of commission #2 against the real checkout. Everything is verbatim-correct EXCEPT two items in build/harness-patch/agent-loop.patch-spec.md. Fix ONLY these, surgical, change nothing else.
+
+EVIDENCE 1 — HUNK A5 places gate-z in dead code. Real checkout lines (packages/core/agent-loop/src/agent.ts, verified verbatim):
+    393|      const toolCalls = message.content.filter(block => block.type === 'tool-call')
+    394|      if (toolCalls.length === 0) return { kind: 'completed' }
+Your A5 inserts AFTER line 394. Consequence: on a tool-less turn, line 394 returns BEFORE your insert — gate-z never emits. Your own B3 criterion requires all five gates for the test task "Reply with the single word: ok", which is tool-less — the test would FAIL with fractal/gate-z MISSING. Your WHY text claims "it runs for tool and tool-less turns alike" — the placement contradicts it.
+FIX: move the INSERT point to BEFORE line 394 (i.e. after the toolCalls extraction line 393). Nothing else in the hunk changes.
+
+EVIDENCE 2 — HUNK A3 claimRef edge case. Real turn code (agent.ts:271-277): a step with empty decision.messages can still reach the step/start region (continuation step with turnEnds unset, phase.step > 0). Then your `this.session.seq - decision.messages.length` = log length - 0 = a phantom seq pointing at the NEXT event, which does not exist yet.
+FIX: guard the claimRef capture — capture only when decision.messages.length > 0:
+    if (this.turnGate.claimRef < 0 && decision.messages.length > 0) this.turnGate.claimRef = this.session.seq - decision.messages.length
+Keep everything else (the x emission guard stays as-is).
+
+CONFIRMED-FINE (do not change): A1, A2, A4, A6, A7 anchors all verbatim-correct; session.seq semantics verified (packages/core/session/src/index.ts:564-565 — "the next event's sequence number — always the log length"), so seq - N is correct for non-empty batches; append() returns the event with .seq; coordinator.ts:1061-1066 refusal confirmed (unknown event types throw SessionFormatUnsupportedError) — both patch files must land together, and logs containing fractal/gate-* will be refused by pre-patch harness builds (accepted consequence). T1/T2 and K1 anchors verbatim-correct; Hermes will try `pnpm run gen-persistence-catalog` first for the known-types file and diff against your K1 hunk.
+
+DELIVERABLE: rewrite ONLY build/harness-patch/agent-loop.patch-spec.md with the two fixes applied. Change nothing else in the workspace.
+
+END YOUR ANSWER WITH: the two fixes applied (quote the changed hunk lines) and confirmation that nothing else changed.

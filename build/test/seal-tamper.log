@@ -1,0 +1,3 @@
+$ node --import tsx/esm apps/cli/src/bin.ts --profile headless 'Reply with the single word: ok' --patch /home/deploy/fractal-engine/build/plugin/cordis.patch.yml
+error: unknown option '--patch'
+[ELIFECYCLE] Command failed with exit code 1.

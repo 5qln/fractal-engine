@@ -1,0 +1,33 @@
+COMMISSION #1 — THE SKELETON
+
+You are the builder in a two-machine loop: you build, Hermes executes against the real harness and feeds failures back as exact evidence for correction rounds. The design phase is CLOSED and sealed — read the spec, do not redesign it. You cannot execute anything; never claim verification. Everything you deliver must be falsifiable.
+
+READ FIRST (all in this directory, real files):
+- DESIGN.md — the sealed spec. §§ 1–10 are the architecture you implement.
+- THE-ONE-RULE.md — the doctrine (cell 4+1; the machine proposes, the human attests).
+- CONVERSATION-SUMMARY.md — final design dialogue state.
+- docs/ — real dsh docs staged for you: architecture.md, capability-seams.md, config-catalog.md, cordis-primer.md, event-producer-consumer.md, glossary.md, plugin-config.md, plugin-index.md, plugin-tool.md.
+- kernel.txt — the sealed kernel: 217 bytes, 9 newlines, sha256 feaa46b4147d4e023cdd3fd59c051d063e8ec654ee7b38a481dcd5e4c781859b.
+
+WRITE SCOPE: build/ only (you MAY write files, scoped to build/). Do not touch DESIGN.md, kernel.txt, or anything outside build/.
+
+DELIVERABLE 1 — the plugin bundle scaffold, build/plugin/:
+- package.json: "type": "module", "main": "index.js", "files": [...], "dsh": { "bundle": { "patch": "./cordis.patch.yml" } } — cite the staged doc that defines the bundle field.
+- cordis.patch.yml: - insert: - id: fractal-engine, name: <the bundle's absolute path>/index.js — follow docs/plugin-index.md (the patch contributes config; the plugin path must be absolute).
+- index.js: function-form plugin per docs/plugin-index.md — export name + inject (declare exactly the services you consume, each cited) + apply(ctx).
+- THE BOOT GATE inside apply: read kernel.txt from the bundle dir; verify 217 bytes AND 9 newlines AND the sha256 above. On ANY mismatch: refuse loudly (console error naming the measured bytes/newlines/hash), before any model call, and register nothing. On match: log the gate open. Pitfall: count newline characters — (text.match(/\n/g) || []).length === 9 — the file has a trailing newline, so split('\n').length returns 10 and would wrongly refuse. Copy kernel.txt into build/plugin/kernel.txt.
+
+DELIVERABLE 2 — build/plugin/gate-events-spec.md, the gate-event extension spec:
+Exact event names + payloads for the five gates x, y, z, a, b per DESIGN.md §2–§7, and the exact mechanism that makes them DURABLE session events inside the turn bracket. Cite the real machinery: the turn unit, its bracket events, and the durable session event channel must each be cited from the staged docs (architecture.md, glossary.md, event-producer-consumer.md, capability-seams.md). If a mechanism the design assumes does not exist in the real docs, say so explicitly in the spec as an OPEN POINT — never invent one. Where the design needs the harness's own cooperation beyond what a bundle can do, state it as a negotiation point with file+section citations.
+
+DELIVERABLE 3 — build/test/, the first two tests of the falsifiable battery, executable BY HERMES:
+- seal gate test: tamper kernel.txt (flip one byte) → boot refuses (no model call); restore → boot passes and logs the gate open.
+- turn bracket test: one headless run emits the gate chain x→y→z→a→b, in order, as durable session events inside the turn bracket — none skippable, none re-openable.
+Give exact commands (shell or node scripts) that run against the REAL checkout at /home/deploy/deepseek-harness — docs/plugin-index.md shows the run-from-source pattern: pnpm dsh --profile headless --patch <patch file with absolute plugin path>. Hardcode nothing about the harness you have not cited from the staged docs; Hermes runs your tests and feeds back exact evidence (failing test names, tracebacks, real bytes).
+
+HONESTY RULES:
+- The machine never attests; never acts on a MOVING verdict beyond stop-and-surface; never stores content (structure only). Mark machine-side output source: mechanical, attestation: pending.
+- The five gates and the turn bracket must live in the host's own event machinery — no fake gates, no second authority.
+- Do not redesign. The design is the spec; every deviation must be forced by a cited fact about the real machinery.
+
+END YOUR ANSWER WITH: (1) what you built, file by file; (2) every claim about dsh machinery with its DESIGN.md § + staged-doc citation; (3) open points for Hermes to verify.

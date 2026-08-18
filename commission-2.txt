@@ -1,0 +1,52 @@
+COMMISSION #2 — CORRECTION ROUND + THE NEGOTIATION (harness patch design)
+
+You are the builder in a two-machine loop. Hermes executed commission #1 against the real harness on this VPS. Below is the exact evidence. Part A: fix your test scripts (nothing else). Part B: design the harness patch that makes the five gates first-class. You cannot execute; never claim verification. Write scope: build/ only — you MUST NOT modify /home/deploy/deepseek-harness (it is the live harness; you only READ it to ground your anchors).
+
+READ FIRST: DESIGN.md, gate-events-spec.md (build/plugin/), round-1-verification.md (Hermes' execution record), docs/ (staged). The REAL harness source you must cite: /home/deploy/deepseek-harness (packages/core/session/src/, packages/core/agent-loop/src/).
+
+=====================================================================
+PART A — fix the test scripts (exact evidence from Hermes' execution)
+=====================================================================
+
+A1. CLI flag order. Your scripts invoke: pnpm dsh --profile headless "<task>" --patch <file>
+    Real result (from the checkout): "error: unknown option '--patch'" — launcher flags must come BEFORE the profile app's args.
+    Verified working: pnpm dsh --patch <file> --profile headless "<task>" — exit 0, plugin loads, gate opens.
+    Fix in build/test/test-seal-gate.sh and build/test/test-turn-bracket.sh: put --patch (and --profile) BEFORE the task argument.
+
+A2. Session log is Zstandard-compressed. Real file: ~/.dsh/sessions/--home-deploy-deepseek-harness--/session-<id>/session.jsonl.zstd
+    (newest .jsonl* under ~/.dsh/sessions). The event-kind field is "type" (each line: {"type":"<kind>","seq":N,"time":...,"data":{...}}).
+    zstd is available at /usr/bin/zstd. Fix build/test/check-turn-bracket.mjs: decompress the .zstd file (spawn zstd -d to a temp file, or buffer API), then parse the "type" field (JSON.parse) instead of substring matching on raw lines. Report MISSING/positions from parsed types.
+
+A3. Tamper leg must also assert the fail-closed boot at the TREE level. Real evidence (tampered kernel):
+    "[fractal-engine] BOOT GATE REFUSED: … measured bytes=219 (expected 217), newlines=9 (expected 9), sha256=f66eefb7… (expected feaa46b4…)"
+    followed by "Error: dsh: plugin tree failed to load: …" and exit 1, no model call.
+    Add to test-seal-gate.sh: assert the tamper log also contains "plugin tree failed to load" (the whole boot fails closed, not just the plugin).
+    Note: flipping byte 0 of the UTF-8 kernel shifts the measured byte count (217 -> 219 when decoded) — that is correct behavior; make the bytes= grep tolerant of any measured count.
+
+=====================================================================
+PART B — THE NEGOTIATION: design the harness patch (your proposal; Hermes verifies and applies)
+=====================================================================
+
+Per DESIGN.md §3 and gate-events-spec.md §4, the five gates x,y,z,a,b must become FIRST-CLASS durable session events emitted by the host's loop driver inside the turn bracket. Your deliverable: the exact patch spec, anchored in the real source, additive only.
+
+Real facts Hermes verified in the checkout (use them; verify each anchor yourself by reading the files):
+- turn/start is appended at packages/core/agent-loop/src/agent.ts:255 ("this.session.append('turn/start', { turn })").
+- SessionEventMap lives in packages/core/session/src/known-event-types.ts (also referenced in types.ts, index.ts, chunk-rows.ts).
+- A real one-turn durable log (Hermes captured, decompressed) has this sequence: session → permission/preset → sandbox/mode → approval/policy → agent/inbox/spliced → turn/start → agent/inbox/spliced → step/start → user/message x4 → session/title → request/header → request/context → session/title-llm-request → assistant/chunk x5 → assistant/message → step/end → turn/end.
+
+DELIVER B1 — build/harness-patch/README.md: the patch plan. For each of the five gates name the exact insertion point in the real turn flow (citing the agent.ts file:line anchor it sits at), what the host has at that point, and what the append adds. Follow the gate payloads in gate-events-spec.md §2 (structure only — durable references, no content storage; state starts 'mechanical', source 'mechanical', attestation pending — DESIGN.md §5-§6). Propose the exact mechanical mapping, e.g.: x opens after the claim is admitted (S→G), y at generation (G→Q), z at guards (Q→P), a at execution/response recorded (P→V), b before turn/end carrying the handoff (V→next S). If the real turn flow at some point offers nothing for a payload field, say so and propose the empty/minimal form — never invent data the host does not have.
+
+DELIVER B2 — build/harness-patch/*.patch-spec.md: per-file ANCHORED ADDITIVE patch specs. Format per hunk:
+    FILE: <absolute path in the checkout>
+    ANCHOR (verbatim, from the real file — read it, do not guess):
+        <exact current lines, byte-exact>
+    INSERT AFTER (or BEFORE):
+        <the added lines, complete, additive only>
+    WHY: <one line, cited>
+Every anchor must exist in the real checkout — read /home/deploy/deepseek-harness/packages/... and copy anchors verbatim. Additive only: no existing line is modified or deleted.
+
+DELIVER B3 — build/harness-patch/turn-bracket-after-patch.md: the updated expectation — after the patch lands, one headless run must emit fractal/gate-x..b in order, each exactly once, between turn/start and turn/end; test-turn-bracket.sh (with the Part A fixes) must PASS. State the exact pass criteria and what a failure would look like.
+
+HONESTY RULES (unchanged): machine proposes, human attests; never act on MOVING beyond stop-and-surface; structure only, never content; no second authority; every claim cited to DESIGN.md § + real checkout file:line; if a real fact contradicts the design, say so as an OPEN POINT instead of faking it.
+
+END YOUR ANSWER WITH: (1) Part A fixes, file by file; (2) Part B plan + every anchor with its real file:line; (3) open points for Hermes.

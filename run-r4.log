@@ -1,0 +1,24 @@
+All four lint fixes are applied to `build/harness-patch/agent-loop.patch-spec.md`. Verified: no non-null-assertion `!` remains in any emitted code block (the only remaining `turnEnds!` is the verbatim original anchor, correctly guarded by its adjacent `oxlint-disable` comment), and no line in the file exceeds 140 chars.
+
+The four changed lines:
+
+1. (A2, line 65)
+   `    this.turnGate.turnRef = this.session.events.at(-1)?.seq ?? -1`
+
+2. (A4, line 157)
+   `          patternRef: this.session.events.at(-1)?.seq ?? -1,`
+
+3. (A3, lines 98–100)
+   ```
+               if (this.turnGate.claimRef < 0 && decision.messages.length > 0) {
+                 this.turnGate.claimRef = this.session.seq - decision.messages.length
+               }
+   ```
+
+4. (A7 INSERT instruction, lines 263–264)
+   ```
+   INSERT AFTER `      try {` (line 317), BEFORE the
+   `// oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending` comment (line 318):
+   ```
+
+Nothing else changed — all anchors, WHY text, the other hunks (A1, A5, A6), the `emitted`-set guards, the gate-b code block itself, and the "Resulting log order" section are byte-for-byte untouched. Net effect is +2 lines (the A3 wrap), 301 → 303.

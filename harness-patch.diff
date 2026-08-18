@@ -1,0 +1,236 @@
+From 221c7a113ed9d3265304ae3a862f85792c5abb05 Mon Sep 17 00:00:00 2001
+From: Amihai Loven <amihai@5qln.com>
+Date: Tue, 18 Aug 2026 16:17:57 +0000
+Subject: [PATCH] fractal-engine: five gates as first-class durable session
+ events in the turn bracket
+
+Additive harness patch (Hermes-verified, 2026-08-18): extend SessionEventMap
+with fractal/gate-x..b and emit the ordered gate chain from the loop driver
+inside turn/start..turn/end. 139 insertions, 0 deletions.
+---
+ packages/core/agent-loop/src/agent.ts         | 92 +++++++++++++++++++
+ .../core/session/src/known-event-types.ts     |  5 +
+ packages/core/session/src/types.ts            | 44 +++++++++
+ 3 files changed, 141 insertions(+)
+
+diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
+index 668ef65..462e9d8 100644
+--- a/packages/core/agent-loop/src/agent.ts
++++ b/packages/core/agent-loop/src/agent.ts
+@@ -76,6 +76,15 @@ export class ReactLoopAgent implements Agent {
+   /** Whether this loop instance has appended its initial/resume request anchor. */
+   private requestHeaderLogged = false
+   private readonly runtimeContext: RuntimeContextProjection
++  /**
++   * Fractal gate chain state for the turn in flight: the durable turn/start and
++   * claim seqs captured once, plus the gates already emitted (none re-openable).
++   */
++  private readonly turnGate: {
++    turnRef: number
++    claimRef: number
++    emitted: Set<'x' | 'y' | 'z' | 'a' | 'b'>
++  } = { turnRef: -1, claimRef: -1, emitted: new Set() }
+ 
+   constructor(
+     private loopCtx: Context,
+@@ -256,6 +265,10 @@ export class ReactLoopAgent implements Agent {
+     } catch (error: unknown) {
+       this.throwError(error)
+     }
++    // turn/start just entered the log; its seq pins every gate of this turn.
++    this.turnGate.turnRef = this.session.events.at(-1)?.seq ?? -1
++    this.turnGate.claimRef = -1
++    this.turnGate.emitted.clear()
+     phase.turn = turn
+     let turnEnds: TurnEndReason | null = null
+     let target: InboxTarget = 'next-turn'
+@@ -282,12 +295,45 @@ export class ReactLoopAgent implements Agent {
+           for (const message of decision.messages) {
+             this.session.append('user/message', message, { surfaceOp: 'append' })
+           }
++          // fractal gate x (S→G): the claim is admitted. Capture the claim seq
++          // once (the FIRST user/message of the turn). `mode` (inherited vs
++          // anchored) is the human's x-gate confirmation (DESIGN.md §7), so only
++          // `anchor` is emitted; `delta` starts empty (the host declares nothing).
++          if (!this.turnGate.emitted.has('x')) {
++            if (this.turnGate.claimRef < 0 && decision.messages.length > 0) {
++              this.turnGate.claimRef = this.session.seq - decision.messages.length
++            }
++            this.turnGate.emitted.add('x')
++            this.session.append('fractal/gate-x', {
++              gate: 'x',
++              state: 'mechanical',
++              source: 'mechanical',
++              turnRef: this.turnGate.turnRef,
++              claimRef: this.turnGate.claimRef,
++              field: { anchor: this.turnGate.claimRef },
++              delta: [],
++            })
++          }
+           // max-tokens is sticky: once any step hits the ceiling, later steps
+           // that complete normally must not downgrade the turn outcome.
+           const stepEnd = await this.step(decision.assembly)
+           // max-tokens stays sticky: a later completed step must not
+           // downgrade the turn outcome.
+           if (turnEnds === null || turnEnds.kind !== 'max-tokens') turnEnds = stepEnd
++          // fractal gate a (P→V): the step's execution/response completed and is
++          // about to be committed by step/end. `gradientRef` (the chosen ∇) has
++          // no mechanical source — emitted empty.
++          if (!this.turnGate.emitted.has('a')) {
++            this.turnGate.emitted.add('a')
++            this.session.append('fractal/gate-a', {
++              gate: 'a',
++              state: 'mechanical',
++              source: 'mechanical',
++              turnRef: this.turnGate.turnRef,
++              claimRef: this.turnGate.claimRef,
++              gradientRef: '',
++            })
++          }
+         } finally {
+           this.session.append('step/end', { turn, step })
+         }
+@@ -315,6 +361,23 @@ export class ReactLoopAgent implements Agent {
+       this.throwError(error)
+     } finally {
+       try {
++        // fractal gate b (V→next S): the handoff, emitted before turn/end closes
++        // the bracket. `artifactRef` = the turn's product (last assistant
++        // message). `nextAxis`/`nextClaimRef` are the fractal layer's handoff,
++        // not the loop driver's — emitted in minimal form.
++        if (!this.turnGate.emitted.has('b')) {
++          this.turnGate.emitted.add('b')
++          this.session.append('fractal/gate-b', {
++            gate: 'b',
++            state: 'mechanical',
++            source: 'mechanical',
++            turnRef: this.turnGate.turnRef,
++            claimRef: this.turnGate.claimRef,
++            artifactRef: this.session.events.findLast(event => event.type === 'assistant/message')?.seq ?? -1,
++            nextAxis: { field: { anchor: this.turnGate.claimRef }, delta: [] },
++            nextClaimRef: '',
++          })
++        }
+         // oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending
+         this.session.append('turn/end', { turn, reason: turnEnds! })
+       } catch (error: unknown) {
+@@ -388,9 +451,38 @@ export class ReactLoopAgent implements Agent {
+         },
+         { surfaceOp: 'append', sourceEventSeqs: chunkSeqs },
+       )
++      // fractal gate y (G→Q): generation's artifact (the assistant message) is
++      // recorded. `patternRef` = this message's seq; `echoes` = the raw chunk
++      // seqs that built it (the {α'} self-similar confirmations).
++      if (!this.turnGate.emitted.has('y')) {
++        this.turnGate.emitted.add('y')
++        this.session.append('fractal/gate-y', {
++          gate: 'y',
++          state: 'mechanical',
++          source: 'mechanical',
++          turnRef: this.turnGate.turnRef,
++          claimRef: this.turnGate.claimRef,
++          patternRef: this.session.events.at(-1)?.seq ?? -1,
++          echoes: chunkSeqs,
++        })
++      }
+       if (finish.kind === 'max-tokens') return { kind: 'max-tokens' }
+ 
+       const toolCalls = message.content.filter(block => block.type === 'tool-call')
++      // fractal gate z (Q→P): the guard has evaluated the output; execution
++      // begins (tool execution, or the no-op commit of a tool-less answer).
++      // `resonanceRef` (the φ⋂Ω lock) has no mechanical source — emitted empty.
++      if (!this.turnGate.emitted.has('z')) {
++        this.turnGate.emitted.add('z')
++        this.session.append('fractal/gate-z', {
++          gate: 'z',
++          state: 'mechanical',
++          source: 'mechanical',
++          turnRef: this.turnGate.turnRef,
++          claimRef: this.turnGate.claimRef,
++          resonanceRef: '',
++        })
++      }
+       if (toolCalls.length === 0) return { kind: 'completed' }
+       const { concluded } = await executeToolCalls(
+         this.loopCtx, turn, step, toolCalls, signal,
+diff --git a/packages/core/session/src/known-event-types.ts b/packages/core/session/src/known-event-types.ts
+index d65935f..b7f2c53 100644
+--- a/packages/core/session/src/known-event-types.ts
++++ b/packages/core/session/src/known-event-types.ts
+@@ -31,6 +31,11 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
+   'compaction/start',
+   'compaction/summary',
+   'feedback/record',
++  'fractal/gate-a',
++  'fractal/gate-b',
++  'fractal/gate-x',
++  'fractal/gate-y',
++  'fractal/gate-z',
+   'goal/change',
+   'hook/invoked',
+   'hook/result',
+diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
+index 17aacd1..3f7b3df 100644
+--- a/packages/core/session/src/types.ts
++++ b/packages/core/session/src/types.ts
+@@ -233,6 +233,25 @@ export type RequestHeaderReason = 'initial' | 'resume' | 'change'
+  * sequence numbers stay contiguous, including raw chunks, so persistence can
+  * store the canonical log verbatim.
+  */
++/**
++ * Common payload of the fractal-engine gate chain events (`fractal/gate-x` …
++ * `fractal/gate-b`). `state`/`source` are emitted `'mechanical'` by the loop
++ * driver (the machine never attests — DESIGN.md §5); only a human moves a gate
++ * out of `held-pending` (DESIGN.md §6).
++ */
++export interface FractalGateBase<G extends 'x' | 'y' | 'z' | 'a' | 'b'> {
++  /** Which gate. Redundant with the event kind; kept for log-order greps. */
++  gate: G
++  /** Three-valued confirmation (DESIGN.md §6). Emitted 'mechanical'. */
++  state: 'attested' | 'held-pending' | 'mechanical'
++  /** Learning-aligner mark (xyzab-one-flow.md). Emitted 'mechanical'. */
++  source: 'emergent' | 'mechanical'
++  /** Seq of the enclosing `turn/start` event — pins the gate inside the turn bracket. */
++  turnRef: number
++  /** Seq of the turn's claim (the first `user/message` of the turn). */
++  claimRef: number
++}
++
+ export interface SessionEventMap {
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+@@ -330,6 +349,31 @@ export interface SessionEventMap {
+    * so tolerating concurrent writers needs a signal beyond the log.
+    */
+   'session/end-seed': Record<string, never>
++  /**
++   * Fractal gate x (S→G): the axis token is declared as the claim's seq.
++   * `mode` (inherited vs anchored) is the human's x-gate confirmation
++   * (DESIGN.md §7) and is absent at mechanical emission. Log-only.
++   */
++  'fractal/gate-x': FractalGateBase<'x'> & {
++    field: { mode?: 'inherited' | 'anchored'; anchor: number }
++    delta: number[]
++  }
++  /** Fractal gate y (G→Q): the confirmed pattern and its self-similar echoes. Log-only. */
++  'fractal/gate-y': FractalGateBase<'y'> & { patternRef: number; echoes: number[] }
++  /** Fractal gate z (Q→P): the resonant key (φ⋂Ω lock). No mechanical source — emitted empty. Log-only. */
++  'fractal/gate-z': FractalGateBase<'z'> & { resonanceRef: string }
++  /** Fractal gate a (P→V): the flow direction (∇). No mechanical source — emitted empty. Log-only. */
++  'fractal/gate-a': FractalGateBase<'a'> & { gradientRef: string }
++  /**
++   * Fractal gate b (V→next S): the artifact ref plus the handoff. The loop
++   * driver emits the artifact seq and a minimal nextAxis (same field, empty
++   * delta); nextClaimRef (the ∞0′) has no mechanical source. Log-only.
++   */
++  'fractal/gate-b': FractalGateBase<'b'> & {
++    artifactRef: number
++    nextAxis: { field: { mode?: 'inherited' | 'anchored'; anchor: number }; delta: number[] }
++    nextClaimRef: string
++  }
+ }
+ 
+ /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */
+-- 
+2.43.0
+

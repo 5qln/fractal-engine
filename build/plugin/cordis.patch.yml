@@ -1,0 +1,7 @@
+# The fractal-engine bundle patch: contributes the plugin row.
+# Per docs/plugin-index.md ("Register it in cordis.yml"): a patch file
+# contributes configuration but does not change the profile directory from
+# which the loader resolves module paths, so the plugin path must be absolute.
+- insert:
+    - id: fractal-engine
+      name: '/home/deploy/fractal-engine/build/plugin/index.js'

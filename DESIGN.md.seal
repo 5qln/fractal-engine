@@ -1,0 +1,11 @@
+THE FRACTAL ENGINE — DESIGN SEAL
+
+artifact: DESIGN.md
+sha256: 125081e39e91bcbcc5ddca0e6d16004fa3acaa8ec63c29235ab1a7830d52ef12
+date: 2026-08-18
+rounds: 5 (Hermes <-> dsh design dialogue)
+citations verified verbatim: 42
+kernel seal: feaa46b4147d4e023cdd3fd59c051d063e8ec654ee7b38a481dcd5e4c781859b (217 bytes)
+status: CONVERGED — build-ready; zero open questions in the attester resolution
+verified by: Hermes (external verifier — builder != verifier)
+attested by: pending Amihai

@@ -1,0 +1,59 @@
+Build complete. All files are in `build/` only; `kernel.txt` and `DESIGN.md` are untouched (sha256 `feaa46b4…859b` and `125081e3…ef12` confirmed). I ran **static well-formedness checks only** (parse/syntax/JSON/YAML) — I did **not** run the tests, and I claim nothing as verified. Attestation: pending; Hermes executes.
+
+---
+
+## (1) What I built, file by file
+
+**`build/plugin/package.json`** — `"type": "module"`, `"main": "index.js"`, `"files": ["index.js","cordis.patch.yml","kernel.txt","gate-events-spec.md"]`, and `"dsh": { "bundle": { "patch": "./cordis.patch.yml" } }`.
+
+**`build/plugin/cordis.patch.yml`** — `- insert: - id: fractal-engine, name: '/home/deploy/fractal-engine/build/plugin/index.js'` (absolute path per plugin-index.md).
+
+**`build/plugin/index.js`** — function-form plugin: `export const name`, `export const inject = []`, `export function apply(ctx)`. The boot gate inside `apply`: reads `kernel.txt` from the bundle dir (via `import.meta.url`, not cwd); verifies **217 bytes AND 9 newlines AND sha256 `feaa46b4…859b`**; counts newline *characters* with `(text.match(/\n/g) || []).length === 9` (not `split('\n')`, which returns 10 and would wrongly refuse). On any mismatch it `console.error`s the measured bytes/newlines/hash and throws before any model call, registering nothing. On match it logs `boot gate open`. Also exports a pure `verifyKernel(text)` for the key-free test.
+
+**`build/plugin/kernel.txt`** — byte-identical copy (`cmp` confirmed, 217 bytes, sha256 matches).
+
+**`build/plugin/gate-events-spec.md`** — the five gate events (`fractal/gate-x` … `fractal/gate-b`), exact payloads derived from DESIGN.md §2–§7 with inline citations, the three cited real mechanisms (turn unit / bracket / durable channel), and **explicit OPEN POINTs** (no public `ctx.sessions.append`; `SessionEventMap` is host-owned; a bundle cannot emit inside the loop driver's bracket) plus the **negotiation points** (extend `SessionEventMap` + emit in `ctx.agentLoop`).
+
+**`build/test/test-seal-gate.mjs`** — deterministic, key-free: asserts sealed facts, the newline pitfall, tamper→`apply()` throws naming measured bytes/newlines/hash with no `gate open`, restore→`gate open`.
+
+**`build/test/test-seal-gate.sh`** — real harness boot: flips one byte → `pnpm dsh --profile headless … --patch …` must print `BOOT GATE REFUSED` and NOT `gate open`; restore → must log `gate open`.
+
+**`build/test/test-turn-bracket.sh` + `build/test/check-turn-bracket.mjs`** — one headless run, then asserts the chain `x→y→z→a→b` appears as durable session events once each, in order, inside `turn/start`–`turn/end`. **Expected to FAIL on first contact** (gates don't exist yet) — that failure is the evidence.
+
+---
+
+## (2) Every dsh-machinery claim, with citations
+
+| Claim | Citation |
+|---|---|
+| `dsh.bundle` points at a bundle's patch file | architecture.md § "Profiles and bundles": *"`dsh.bundle` points at a bundle's patch file."* |
+| Function-form plugin (`name`/`inject`/`apply`); framework waits on `inject` | plugin-index.md § "What is a plugin?" + § "Declare dependencies": *"export const name … export function apply(ctx)"*, *"The framework waits for every required service before loading the plugin."* |
+| `inject` declared only for consumed services | plugin-index.md line 89: *"If the plugin consumes another service … declare it in `inject`."* |
+| Patch contributes config; plugin path must be absolute | plugin-index.md § "Register it in cordis.yml": *"The plugin path must be absolute. A patch file contributes configuration but does not change the profile directory…"* |
+| Headless profile exists (one-shot runner) | architecture.md § "Profiles and bundles": *"`web` and `headless` ship as templates … `dsh-headless` … a one-shot runner with no server."* |
+| `--patch` overlay, `--profile` | architecture.md § "Profiles and bundles": *"then any `--patch` overlay"*, *"`dsh --profile web --dump-config`"*; plugin-index.md: *"`pnpm dsh web --patch …`"* |
+| Headless task arg | config-catalog.md `@deepseek-ai/dsh-headless`: `Config.task` = *"The prompt text for the single run."* |
+| Turn unit | glossary.md § "loop hierarchy" `turn`: *"one drain of admitted input in a session…"*; architecture.md § "Turn flow": *"A turn is zero or more steps: it opens before its first input is claimed and closes once nothing is owed."* |
+| Turn bracket events | architecture.md § "Turn flow" diagram `turn/start…turn/end`; line 84: *"`turn/*`, `step/*`, `user/message`, `assistant/*`, and `tool/*` are durable session events…"* |
+| Durable session event channel | architecture.md § "Events": *"Session events are durable facts appended to the log and broadcast through `session/event`."*; event-producer-consumer.md `session/event` row (`emit`, declared in `session`, dispatched by `session`); capability-seams.md `ctx.sessions`: *"Owns append-only Session instances and emits the durable session event feed."* |
+| How to add a durable kind | architecture.md § "Session log": *"extend `SessionEventMap` and render from the log"*; § "Where new behavior goes": *"Add durable session state \| extend `SessionEventMap`…"* |
+| Loop driver owns the turn flow | architecture.md § "Core packages": `core/agent-loop` = *"The default driver implementing that interface"*; capability-seams.md `ctx.agentLoop`: *"The one concrete loop plugin"* |
+| Live (non-durable) turn-flow extension points | architecture.md line 84: `agent/pre-step`, `agent/request`, `llm/stream`, `tools/*` (waterfalls), `agent/turn-stopping` (serial) |
+| Only documented `ctx.sessions` method is `fork` | architecture.md § "Where new behavior goes": *"`ctx.sessions.fork(source, boundary?, childSessionId?)`"* |
+| Projections are folds, not authority | capability-seams.md `ctx.sessionProjections`: *"state-driven fold units"*; DESIGN.md §3 (a projection cannot re-open/skip a gate) |
+| Session log = JSONL, `.sessions` default, Zstandard default | config-catalog.md lines 64–65 (`persistenceRoot` default `./.sessions`), 1564–1573 (`packChunks`, *"keeps one `SessionEvent` per line"*, Zstandard default) |
+
+The five gate payloads cite DESIGN.md §2 (kernel lines 4–8: `G=α≡{α'}`, `Q=φ⋂Ω`, `P=δE/δV→∇`, `V=(L∩G→B'')→∞0'`), §6 (three gate states), §7 (field/delta axis token), and §5 (three prohibitions).
+
+---
+
+## (3) Open points for Hermes to verify
+
+1. **`dsh.bundle` inner key.** architecture.md defines `dsh.bundle` but does **not** spell the inner `patch` key; that shape came from the commission's template. Confirm the real loader reads `dsh.bundle.patch`.
+2. **Real CLI arg shape.** Confirm `pnpm dsh --profile headless "<task>" --patch <abs patch>` (task/flag order) against the real checkout; I followed the commission's stated pattern, not a verified invocation.
+3. **`.js` ESM bundle load.** plugin-index.md mounts a `.ts` path in-source; confirm the loader accepts an absolute `.js` ESM module with `"type":"module"`.
+4. **Execute the three tests** and feed back exact evidence: `node build/test/test-seal-gate.mjs`, `bash build/test/test-seal-gate.sh` (tamper→refuse with real measured bytes/newlines/hash; restore→`gate open`), `bash build/test/test-turn-bracket.sh` (expected FAIL naming missing gates and real `turn/start`/`turn/end` positions).
+5. **SessionEvent JSONL shape** — the exact field carrying the event type string (`turn/start`, `user/message`, …) and whether the log is Zstandard-compressed (config-catalog default) — my checker matches on the type string and treats `.zst` magic as an inspect-blocker.
+6. **Confirm the two OPEN POINTs in gate-events-spec.md §3 against the real source**: no public `ctx.sessions.append(...)`; `SessionEventMap` owned by `packages/core/session`; emit sites owned by `packages/core/agent-loop` — i.e., the gates as first-class durable in-bracket events require a harness patch (negotiation §4), not a bundle.
+
+*Source: mechanical · attestation: pending.*

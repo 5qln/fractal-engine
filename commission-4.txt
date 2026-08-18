@@ -1,0 +1,32 @@
+COMMISSION #4 — CORRECTION ROUND (lint gate evidence from the real harness)
+
+Hermes applied commission #3's patch and attempted the commit. The harness's OWN pre-commit gate (lefthook → oxlint, 48 rules) refused it with 4 errors + 1 warning. Fix ONLY these, surgical, change nothing else.
+
+EVIDENCE (verbatim from the hook output):
+
+1. typescript(no-non-null-assertion) at agent.ts:269 — your A2 line:
+     this.turnGate.turnRef = this.session.events.at(-1)!.seq
+   The repo forbids `!`. FIX: use optional chain with fallback:
+     this.turnGate.turnRef = this.session.events.at(-1)?.seq ?? -1
+
+2. typescript(no-non-null-assertion) at agent.ts:463 — your A4 line:
+     patternRef: this.session.events.at(-1)!.seq,
+   FIX: same —
+     patternRef: this.session.events.at(-1)?.seq ?? -1,
+
+3. typescript(no-non-null-assertion) at agent.ts:380 + "Unused oxlint-disable directive" at 362 — YOUR A7 PLACEMENT BUG. The original code is:
+     // oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending
+     this.session.append('turn/end', { turn, reason: turnEnds! })
+   Your A7 inserted the gate-b block BETWEEN the disable comment and the turn/end line — breaking the directive's adjacency (turnEnds! now errors) and leaving the comment unused (warning).
+   FIX: move the gate-b INSERT point to BEFORE the oxlint-disable comment (i.e. after the `try {` line), so the comment remains adjacent to the turn/end line. The gate-b emit still happens before turn/end — order unchanged.
+
+4. @stylistic(max-len) at agent.ts:303 — your A3 guard line is 144 chars, limit 140:
+     if (this.turnGate.claimRef < 0 && decision.messages.length > 0) this.turnGate.claimRef = this.session.seq - decision.messages.length
+   FIX: wrap it:
+     if (this.turnGate.claimRef < 0 && decision.messages.length > 0) {
+       this.turnGate.claimRef = this.session.seq - decision.messages.length
+     }
+
+NOTES: the commit was refused only by lint — runtime behavior was already verified green (turn bracket PASS). Also fix the SAME lines in your rendered hunk code blocks inside build/harness-patch/agent-loop.patch-spec.md so spec and applied file stay identical. Nothing else changes.
+
+DELIVERABLE: rewrite build/harness-patch/agent-loop.patch-spec.md with these four fixes. END YOUR ANSWER WITH the four changed lines and confirmation nothing else changed.

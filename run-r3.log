@@ -1,0 +1,21 @@
+Both fixes are applied. The workspace isn't a git repo, so I confirmed correctness by re-reading the two edited regions (shown above). Both edits replaced exactly the intended text with no net line-count change (file remains 301 lines), and no other files were touched.
+
+---
+
+## Commission #3 complete
+
+**Fix 1 — HUNK A5 (gate-z moved out of dead code).** The INSERT instruction now targets *before* line 394, after the `toolCalls` extraction on line 393, so gate-z fires on tool-less turns before the `return { kind: 'completed' }`:
+
+```
+INSERT AFTER `      const toolCalls = message.content.filter(block => block.type === 'tool-call')`
+(line 393), BEFORE `      if (toolCalls.length === 0) return { kind: 'completed' }`
+(line 394):
+```
+
+**Fix 2 — HUNK A3 (claimRef guarded against empty batches).** The capture now requires a non-empty `decision.messages`, eliminating the phantom seq pointing at a not-yet-existing event:
+
+```
+            if (this.turnGate.claimRef < 0 && decision.messages.length > 0) this.turnGate.claimRef = this.session.seq - decision.messages.length
+```
+
+**Nothing else changed.** All other hunks (A1, A2, A4, A6, A7), anchors, WHY text, the `emitted`-set guard, and the "Resulting log order" section are untouched; the A5 WHY ("runs for tool and tool-less turns alike") is now consistent with the corrected placement, and the file is byte-for-byte identical everywhere except the two quoted lines.
