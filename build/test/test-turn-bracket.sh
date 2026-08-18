@@ -25,6 +25,7 @@ if [ -z "${DEEPSEEK_API_KEY:-}" ] && [ -f "$HOME/deepseek-harness/.env" ]; then
   export DEEPSEEK_API_KEY="$(grep DEEPSEEK_API_KEY "$HOME/deepseek-harness/.env" | cut -d= -f2)"
 fi
 : "${DEEPSEEK_BASE_URL:=http://127.0.0.1:4000}"
+export DEEPSEEK_BASE_URL
 if [ -n "${NVM_BIN:-}" ]; then export PATH="$NVM_BIN:$PATH"; fi
 
 echo "== headless run (one turn) =="

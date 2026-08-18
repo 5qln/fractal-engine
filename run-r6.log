@@ -1,0 +1,44 @@
+Build step 3 is written. Nothing outside `build/centrifuge/` was touched; the sealed kernel is unchanged (`feaa46b4…859b`, 217 bytes confirmed).
+
+## Files I wrote (all under `/home/deploy/fractal-engine/build/centrifuge/`)
+
+- `design-note.md` — the design (units, state shapes, card schema, checkpoint sites, derivations, deviations, surface-fold vs centrifuge-fold)
+- `centrifuge-types.ts` — reference source → `packages/session/session-projection-centrifuge/src/types.ts`
+- `centrifuge-index.ts` — reference source → `packages/session/session-projection-centrifuge/src/index.ts`
+- `centrifuge.spec.ts` — reference source → `packages/session/session-projection-centrifuge/tests/centrifuge.spec.ts`
+- `patch-specs/session-types.patch-spec.md` — `fractal/card` event type + `FractalCard` schema in `packages/core/session/src/types.ts`
+- `patch-specs/known-event-types.patch-spec.md` — `'fractal/card'` in `KNOWN_SESSION_EVENT_TYPES`
+- `patch-specs/agent-loop.patch-spec.md` — the card checkpoint emission at turn/end in `packages/core/agent-loop/src/agent.ts`
+- `patch-specs/centrifuge-package.patch-spec.md` — the new package (types.ts, index.ts, package.json, tsconfig.json, spec) + base-bundle mount
+- `test/test-centrifuge.sh`, `test/check-card.mjs`, `test/check-static.sh`, `test/test-unit-centrifuge.sh`, `test/test-regression.sh`, `README.md`
+
+## The six card elements (exact field names)
+
+1. `alphaThread: number[]` — α thread (ordered `fractal/gate-y.patternRef` seqs)
+2. `inf0Trajectory: string[]` — ∞0′ trajectory (ordered non-empty `fractal/gate-b.nextClaimRef`)
+3. `sourceRatios: { emergent: number; mechanical: number }` — source ratios
+4. `corruption: { L1: number; L2: number; L3: number; L4: number; V0: number }` — corruption count
+5. `verdict: 'STASIS' | 'MOVING' | 'recast' | null` — STASIS/MOVING verdict
+6. `held: string[]` — held list
+
+Plus one fixed constant (not an element): `honestLimit: 'Exact-pattern verdict — resonance is human.'`, and the gate envelope `state: 'mechanical'`, `source: 'mechanical'`, `turnRef`.
+
+## Proposed derivations
+
+- **Source ratios** (mechanical, not a proposal): tally `source` on every `fractal/gate-*`; the loop driver emits `mechanical`, so it is `5/turn` mechanical, `0` emergent until steps 4–7.
+- **Corruption count** (PROPOSAL, flagged for Amihai/Hermes): L1 = a turn's claim `user/message` with `source.kind !== 'user'`; L2 = a non-claim `user/message` with `source.kind === 'plugin'`; L3 = a `fractal/gate-*` with `source: mechanical` but `state !== 'mechanical'`; L4 = a `fractal/gate-b` whose turn had zero `tool/call`; V∅ = a `fractal/gate-b` with `nextClaimRef === ''`. Documented honest over-count: at mechanical emission every turn counts L4+V∅, none clean.
+
+## Checkpoint emission sites anchored
+
+- **turn/end** — `fractal/card` emitted in `agent.ts` `finally`, after gate-b, before `turn/end` (anchor: lines 379–382; `turn/end` at 382).
+- **session disposal** — the real hook `session/disposed` (`session/src/index.ts:64`, emitted at `999`), already wired by `session-projection-cache/src/index.ts:226-230` → `checkpoint(session)`. No new disposal code; the cache is web-app-only, so headless covers the registry-level `checkpoint(session)` rows in the unit spec.
+
+## Deviations from DESIGN.md (with forcing reason)
+
+- **D1** — the §7 anchor fallback (claim ref → session id → goal id) collapses to the claim seq: the loop driver emits gate-x only after a claim (`agent.ts:295-316`), so the string fallbacks are unreachable.
+- **D2** — the card event's `verdict` is `null` at mechanical emission; `computeVerdict` lives only in the projection: the loop driver has no knowledge of the inherited field, and giving it that logic would make it a second authority.
+- **D3** — no card event at `session/disposed`: the store entry is already gone at that point, so an append neither broadcasts nor persists; the durable disposal checkpoint is the projection-cache's state row.
+- **D4** — `verdict` is three-valued (`STASIS`/`MOVING`/`recast` + `null`), not a two-valued "STASIS/MOVING": §7 line 51 is the authoritative exact set.
+- **D5** — the centrifuge is a new session-domain package, not core: the capability-seam split puts domain units in domain packages, never in core.
+
+Nothing here claims any test passed — the test battery and patch specs are proposals; Hermes applies and runs them against the patched checkout.

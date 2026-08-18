@@ -1,0 +1,60 @@
+COMMISSION #5 — BUILD STEP 3: THE CENTRIFUGE PROJECTION DOMAIN + THE SIGNATURE CARD
+
+You are the builder in the fractal-engine build. Steps 1–2 are CLOSED and committed — the harness checkout at /home/deploy/deepseek-harness is at 221c7a1 ("fractal-engine: five gates as first-class durable session events in the turn bracket"): the boot gate and the five gate events (fractal/gate-x..b, `state: mechanical, source: mechanical`) live inside the turn/start–turn/end bracket as durable session events. Step 3 opens now, per DESIGN.md §5: the centrifuge projection domain and the signature card. Steps 4–7 (axis-check enforcement, hold doctrine, classifier, modes) are LATER commissions — do not build them.
+
+THE SPEC (authoritative, read fully):
+- /home/deploy/fractal-engine/DESIGN.md — §1, §5 (the centrifuge), §7 (the axis tokens + exact verdicts), skim the rest.
+- /home/deploy/fractal-engine/THE-ONE-RULE.md — the one rule.
+- /home/deploy/fractal-engine/xyzab-one-flow.md — the canonical flow incl. the corruption-dynamics example (L4).
+- /home/deploy/fractal-engine/kernel.txt — 217 bytes, sealed feaa46b4…859b. Do not modify.
+
+SCOPE — build ONLY these, nothing else:
+1. THE PROJECTION DOMAIN — per DESIGN.md §5: one fold unit per session in a descent, one assembly unit under the root, lineage-linked, checkpointed at turn/end and session disposal. "A reading of the log, never a second authority."
+2. THE SIGNATURE CARD — six elements, exactly: the α thread · the ∞0′ trajectory · the source ratios (emergent:mechanical, derived from the log) · the corruption count · the STASIS/MOVING verdict · the held list.
+3. THE THREE PROHIBITIONS, BY CONSTRUCTION:
+   a. The machine NEVER attests the card — no centrifuge code path touches any attestation channel (approval, userQuestions, commands, standing policy); the card event carries no attested/status field beyond `state: mechanical, source: mechanical`.
+   b. The machine NEVER acts on a MOVING verdict beyond stop-and-surface — step 4 wires the enforcement (agent/turn-stopping). For THIS commission: the card module COMPUTES the verdict but NO other code reads it or branches on it (a test must enforce this).
+   c. The machine NEVER stores content — projection state and card payloads hold references, counts, hashes, verdicts ONLY. Nothing reconstructable (no message text, no model output, no prompt content — ever).
+
+VERIFIED ANCHORS (Hermes verified these against the real checkout TODAY; do not re-litigate):
+- DESIGN.md §5's `ctx.sessionProjections` EXISTS. It is `SessionProjectionRegistry` in packages/session/session-projection/src/index.ts (not packages/core — a core-only grep misses it). Register via `ctx.inject(['sessionProjections'], …)` + `register({key, schema, init, apply, view, stateVersion})`. Contract: init/apply/view are pure SYNCHRONOUS functions; state MUST be plain JSON; apply returns the SAME reference when uninterested in an event (Object.is); stateVersion is a non-negative integer bumped on any state-shape or fold-semantics change; schema is zod, validates the `view` output. Keys merge into `SessionProjectionMap` by declaration merging through the package root or its ./types outlet. The registry drives every registered unit eagerly over committed session events (session/event), maintains per-session watermark cells, and exposes snapshot(session), checkpoint(session), restore(checkpoint, events, baseSeq) — the persisted projection-cache machinery ALREADY handles durable checkpoints.
+- WHOLE-VALUE EVENT RULE (load-bearing, from the registry's own docs): a state-carrying log event MUST carry the complete post-change state, never a bare delta.
+- The five gates live in packages/core/agent-loop/src/agent.ts — `turnGate` state field, five emit sites (~lines 307–382), turn/end appended at line 382. READ those sites; your card checkpoint emission rides the same bracket.
+- New event types must be added BOTH to packages/core/session/src/types.ts (SessionEventMap, log-only — NO SurfaceOp) AND to packages/core/session/src/known-event-types.ts (generated file, byte-equivalent of gen-persistence-catalog). Precedent: build/harness-patch/session-types.patch-spec.md and known-event-types.patch-spec.md.
+- packages/core/session/src/surface.ts is the MODEL-VISIBLE fold system (SurfaceFoldReplacement etc.). Your centrifuge fold is a DIFFERENT thing — projection-domain state, not surface replacement. Do not conflate them; name the distinction in your design note.
+- Card/fold checkpoint events are log-only events (no SurfaceOp), exactly like fractal/gate-* — they never join the model surface.
+
+THE CARD'S VERDICT MECHANICS (DESIGN.md §7 — compute, do not enforce):
+- Axis token = `field` + `delta`. field = { mode: 'inherited' | 'anchored', anchor: <durable reference> } — copied byte-exact from the parent's handoff in continuations, anchored at the field's birth at fresh starts, NEVER empty (the field of openness itself is the axis: the cell's claim event reference, else the session id, else the goal id). delta = ordered, de-duplicated declared references (file paths, session ids, goal ids, event refs), possibly empty, evolves by design.
+- Verdicts, exact: MOVING iff the fields differ · recast iff fields equal AND surfaces equal · STASIS iff fields equal AND surfaces differ. (Surfaces equal = the declared delta sets equal.)
+- The honest limit rides the card itself: "Exact-pattern verdict — resonance is human."
+
+THE CORRUPTION COUNT — taxonomy from 5qln doctrine; the MECHANICAL derivation in the harness is YOURS TO PROPOSE (mark it clearly as a proposal in design-note.md). The five codes, with their detection rules:
+- L1 steering — the spark/proposal's S is not human-verbatim; an AI-authored question appears as S.
+- L2 ghost-origination — the cycle writes its own evidence/calibration (evidence author = the machine).
+- L3 false authority — a structural pass narrated as certification ("certified"/"validated"/"living").
+- L4 decoration — fixtures pass, no emergence (no behavioral trial records).
+- V∅ dead-ending — promotion/return without a recorded ∞0′.
+The card's count must be derived from the log, mechanically, per these five codes — propose exactly which events/fixtures map to which code.
+
+DELIVERABLES — write ONLY into /home/deploy/fractal-engine/build/centrifuge/ (you have read access to the whole checkout; write scope is that directory only):
+1. design-note.md — the fold/assembly unit design (keys, state shapes, init/apply/view per unit), the card schema (six elements, exact field names + types), the checkpoint emission sites (turn/end; session disposal — find and cite the real disposal hook in the session machinery), the derivations (source ratios, corruption count — PROPOSALS clearly marked), the deviations from DESIGN.md (each with the forcing reason), and the surface-fold vs centrifuge-fold distinction.
+2. Patch specs — one .patch-spec.md per target file, format: "ANCHOR (verbatim) + INSERT BEFORE/AFTER", ADDITIVE ONLY — no deletions, no reordering of existing code. Every anchor must exist verbatim in the checkout at 221c7a1 — grep the real files before writing each anchor. Include the new SessionProjectionMap key declarations, the ProjectionDefinition registrations, the SessionEventMap + known-event-types additions, and the agent-loop card emission at turn/end.
+3. Test battery in build/centrifuge/test/ — falsifiable, runnable by Hermes against the patched checkout. Mirror build/test/test-turn-bracket.sh (auto-find newest session under ~/.dsh/sessions/, zstd-decompress, parse the `type` field; seq is zero-based). Tests required:
+   (a) card-structure — real run → the card event exists inside/before the turn/end bracket, carries exactly the six elements, state mechanical, source mechanical;
+   (b) structure-only — no field in card or fold state can reconstruct content (refs/counts/hashes/verdicts only — assert the schema);
+   (c) never-attests — static: no centrifuge code references approval/userQuestions/commands; the card event carries no attestation fields;
+   (d) no-MOVING-action — static: outside the card module, no code reads the verdict and branches on it;
+   (e) lineage — two descents → the child fold links to the parent fold (lineage reference asserted);
+   (f) checkpoints — card checkpoint lands at turn/end AND at session disposal;
+   (g) regression — the existing seal-gate and turn-bracket suites still PASS after your patch.
+
+HONESTY RULES (standing, non-negotiable):
+- You cannot execute. Never claim any test "passed" — they are proposals; Hermes runs them. Design them so failure output pinpoints file:line and the exact event sequence.
+- Cite file + section for every design claim. Deviations from DESIGN.md only where the real machinery forces them; log each in design-note.md.
+- You do not apply patches and you do not run the checkout. You write; Hermes applies, runs, and reports evidence.
+- The machine never attests the card — that prohibition binds you too: no claim that the build is correct beyond what the tests, run by Hermes, prove.
+- Headless stays headless.
+- Change nothing outside build/centrifuge/.
+
+END YOUR ANSWER WITH: the list of files you wrote, the six card elements as you defined them (exact field names), your proposed derivations (source ratios, corruption count), the checkpoint emission sites you anchored, and every deviation from DESIGN.md with its forcing reason.

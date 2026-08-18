@@ -1,0 +1,222 @@
+diff --git a/packages/bundle/base/cordis.patch.yml b/packages/bundle/base/cordis.patch.yml
+index e9567d9..5ddc702 100644
+--- a/packages/bundle/base/cordis.patch.yml
++++ b/packages/bundle/base/cordis.patch.yml
+@@ -125,6 +125,11 @@
+     # loud without it; web layers reuse this same mount for list rows.
+     - id: session-projection
+       name: '@deepseek-ai/dsh-session-projection'
++    # The centrifuge projection domain (fractal-engine DESIGN.md §5): the
++    # signature-card fold and descent-lineage assembly units, driven by the
++    # shared registry above.
++    - id: session-projection-centrifuge
++      name: '@deepseek-ai/dsh-session-projection-centrifuge'
+ 
+     # Session telemetry is mounted but disabled by default. DSH_TELEMETRY_MODE
+     # explicitly opts into FULL or FEEDBACK_ONLY reporting; uploading mirrors
+diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
+index 462e9d8..19c8f62 100644
+--- a/packages/core/agent-loop/src/agent.ts
++++ b/packages/core/agent-loop/src/agent.ts
+@@ -378,6 +378,52 @@ export class ReactLoopAgent implements Agent {
+             nextClaimRef: '',
+           })
+         }
++        // fractal card (before turn/end closes the bracket): the loop driver's
++        // MECHANICAL whole-value card — the six elements as mechanical facts.
++        // `corruption` and `verdict` are derived readings (a proposal) computed
++        // ONLY by the centrifuge projection (DESIGN.md §5 "a reading of the log,
++        // never a second authority"); the loop driver emits their mechanical
++        // zero/null here. Refs/counts only, never reconstructable content.
++        {
++          let emergent = 0
++          let mechanical = 0
++          const alphaThread: number[] = []
++          const inf0Trajectory: string[] = []
++          for (const event of this.session.events) {
++            switch (event.type) {
++              case 'fractal/gate-x':
++              case 'fractal/gate-z':
++              case 'fractal/gate-a':
++                if (event.data.source === 'emergent') emergent += 1
++                else mechanical += 1
++                break
++              case 'fractal/gate-y':
++                alphaThread.push(event.data.patternRef)
++                if (event.data.source === 'emergent') emergent += 1
++                else mechanical += 1
++                break
++              case 'fractal/gate-b':
++                if (event.data.nextClaimRef !== '') inf0Trajectory.push(event.data.nextClaimRef)
++                if (event.data.source === 'emergent') emergent += 1
++                else mechanical += 1
++                break
++              default:
++                break
++            }
++          }
++          this.session.append('fractal/card', {
++            alphaThread,
++            inf0Trajectory,
++            sourceRatios: { emergent, mechanical },
++            corruption: { L1: 0, L2: 0, L3: 0, L4: 0, V0: 0 },
++            verdict: null,
++            held: [],
++            honestLimit: 'Exact-pattern verdict — resonance is human.',
++            state: 'mechanical',
++            source: 'mechanical',
++            turnRef: this.turnGate.turnRef,
++          })
++        }
+         // oxlint-disable-next-line typescript/no-non-null-assertion -- every exit assigns a turn ending
+         this.session.append('turn/end', { turn, reason: turnEnds! })
+       } catch (error: unknown) {
+diff --git a/packages/core/session/src/known-event-types.ts b/packages/core/session/src/known-event-types.ts
+index b7f2c53..7a2c9f0 100644
+--- a/packages/core/session/src/known-event-types.ts
++++ b/packages/core/session/src/known-event-types.ts
+@@ -31,6 +31,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
+   'compaction/start',
+   'compaction/summary',
+   'feedback/record',
++  'fractal/card',
+   'fractal/gate-a',
+   'fractal/gate-b',
+   'fractal/gate-x',
+diff --git a/packages/core/session/src/types.ts b/packages/core/session/src/types.ts
+index 3f7b3df..5e2b84d 100644
+--- a/packages/core/session/src/types.ts
++++ b/packages/core/session/src/types.ts
+@@ -252,6 +252,57 @@ export interface FractalGateBase<G extends 'x' | 'y' | 'z' | 'a' | 'b'> {
+   claimRef: number
+ }
+ 
++/**
++ * The exact axis-check verdicts (DESIGN.md §7). `recast` is the third exact
++ * arm ("fields equal and surfaces equal"); `null` is the mechanical-emission
++ * value (no drift computed by the loop driver — the projection computes it).
++ */
++export type FractalVerdict = 'STASIS' | 'MOVING' | 'recast'
++
++/** Source tally across the gate chain (xyzab-one-flow.md learning aligner). */
++export interface FractalSourceRatios {
++  /** Gates marked emergent (the current carried the transition). */
++  emergent: number
++  /** Gates marked mechanical (the agent forced the transition). */
++  mechanical: number
++}
++
++/** The five corruption codes (kernel line 9; 5qln taxonomy — detection is a proposal). */
++export interface FractalCorruption {
++  /** L1 steering — an AI/machine-authored question appears as the claim (S). */
++  L1: number
++  /** L2 ghost-origination — the cycle injects its own evidence/calibration. */
++  L2: number
++  /** L3 false authority — a structural pass narrated as certification. */
++  L3: number
++  /** L4 decoration — a full gate chain with no behavioral trial. */
++  L4: number
++  /** V∅ dead-ending — promotion/return without a recorded ∞0′. */
++  V0: number
++}
++
++/**
++ * The signature card (DESIGN.md §5): six elements, structure only — refs,
++ * counts, and a verdict; never reconstructable content (DESIGN.md §5 line 32).
++ * `honestLimit` is a fixed doctrine constant (DESIGN.md §7 line 53), not data.
++ */
++export interface FractalCard {
++  /** α thread: ordered durable refs of the α chain (`fractal/gate-y` patternRef seqs). */
++  alphaThread: number[]
++  /** ∞0′ trajectory: ordered durable refs of the return questions (`fractal/gate-b` nextClaimRef). */
++  inf0Trajectory: string[]
++  /** Source ratios (emergent:mechanical), derived from the log. */
++  sourceRatios: FractalSourceRatios
++  /** Corruption count, derived from the log per the five codes. */
++  corruption: FractalCorruption
++  /** The STASIS/MOVING/recast verdict; null at mechanical emission. */
++  verdict: FractalVerdict | null
++  /** The held list: refs to held gates; empty at mechanical emission. */
++  held: string[]
++  /** The honest limit, stated on the card itself (fixed constant). */
++  honestLimit: 'Exact-pattern verdict — resonance is human.'
++}
++
+ export interface SessionEventMap {
+   /**
+    * Opens turn `turn` before the loop claims queued input or runs pre-step.
+@@ -374,6 +425,19 @@ export interface SessionEventMap {
+     nextAxis: { field: { mode?: 'inherited' | 'anchored'; anchor: number }; delta: number[] }
+     nextClaimRef: string
+   }
++  /**
++   * The signature card checkpoint (DESIGN.md §5): the loop driver's mechanical
++   * whole-value card, emitted before `turn/end` inside the turn bracket.
++   * Log-only — no `SurfaceOp`, never model history (exactly like the gates).
++   * `verdict` is `null` here: the loop driver computes no drift (the projection
++   * does — DESIGN.md §5 "a reading of the log, never a second authority").
++   */
++  'fractal/card': FractalCard & {
++    state: 'mechanical'
++    source: 'mechanical'
++    /** Seq of the enclosing `turn/start` — pins the card inside the bracket. */
++    turnRef: number
++  }
+ }
+ 
+ /** The appendable event-type keys of {@link SessionEventMap}, plugin-merged extensions included. */
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 1490a0f..8b31a15 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -6136,6 +6136,25 @@ importers:
+         specifier: workspace:^
+         version: link:../../storage/storage-domain
+ 
++  packages/session/session-projection-centrifuge:
++    dependencies:
++      zod:
++        specifier: ^4.4.3
++        version: 4.4.3
++    devDependencies:
++      '@deepseek-ai/cordis':
++        specifier: workspace:^
++        version: link:../../../vendor/cordis
++      '@deepseek-ai/dsh-llm':
++        specifier: workspace:^
++        version: link:../../llm/llm
++      '@deepseek-ai/dsh-session':
++        specifier: workspace:^
++        version: link:../../core/session
++      '@deepseek-ai/dsh-session-projection':
++        specifier: workspace:^
++        version: link:../session-projection
++
+   packages/session/session-stats:
+     dependencies:
+       zod:
+diff --git a/tsconfig.base.json b/tsconfig.base.json
+index 16d69db..ee07294 100644
+--- a/tsconfig.base.json
++++ b/tsconfig.base.json
+@@ -56,6 +56,8 @@
+       "@deepseek-ai/dsh-session/types": ["./packages/core/session/src/types.ts"],
+       "@deepseek-ai/dsh-session/surface": ["./packages/core/session/src/surface.ts"],
+       "@deepseek-ai/dsh-session-projection/types": ["./packages/session/session-projection/src/types.ts"],
++      "@deepseek-ai/dsh-session-projection-centrifuge": ["./packages/session/session-projection-centrifuge/src/index.ts"],
++      "@deepseek-ai/dsh-session-projection-centrifuge/types": ["./packages/session/session-projection-centrifuge/src/types.ts"],
+       "@deepseek-ai/dsh-tool-todo/types": ["./packages/todo/tool-todo/src/types.ts"],
+       "@deepseek-ai/dsh-tool-todo/client": ["./packages/todo/tool-todo/src/client.ts"],
+       "@deepseek-ai/dsh-session-title/types": ["./packages/session/session-title/src/types.ts"],
+diff --git a/tsconfig.host.json b/tsconfig.host.json
+index 4590362..701dfdf 100644
+--- a/tsconfig.host.json
++++ b/tsconfig.host.json
+@@ -139,6 +139,7 @@
+     { "path": "./packages/session/session-persistence-jsonl" },
+     { "path": "./packages/session/session-persistence-sqlite" },
+     { "path": "./packages/session/session-projection" },
++    { "path": "./packages/session/session-projection-centrifuge" },
+     { "path": "./packages/session/session-projection-cache" },
+     { "path": "./packages/session/session-stats" },
+     { "path": "./packages/session-query/session-query" },
