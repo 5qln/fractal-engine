@@ -1,0 +1,52 @@
+I've completed the build-step-5 deliverables. All work is written into `/home/deploy/fractal-engine/build/hold/` only; nothing in the checkout was modified. Every anchor was read verbatim from `50b1879` before being used.
+
+## Files I wrote (16)
+
+- `build/hold/design-note.md` — the authoritative design
+- `build/hold/README.md` — deliverables overview + scope boundary
+- `build/hold/hold.spec.ts` — fold-ledger unit battery (reference source)
+- `build/hold/hold-invariant.spec.ts` — structure-only battery (reference source)
+- `build/hold/hold-loop.spec.ts` — loop-driver battery (reference source)
+- `build/hold/patch-specs/session-types.patch-spec.md` — `fractal/held-surface` in `SessionEventMap`
+- `build/hold/patch-specs/known-event-types.patch-spec.md` — `fractal/held-surface` in `KNOWN_SESSION_EVENT_TYPES`
+- `build/hold/patch-specs/agent-loop.patch-spec.md` — `freshStart`, gate-x `state`, held-surface, `deriveOpenHeldRefs`, card `held`
+- `build/hold/patch-specs/centrifuge-index.patch-spec.md` — `HeldEntry` + schema, fold `held` type, enter/close/dominated, `handoffAndDeclared`, view projection, L3 scope-update, stateVersion bump
+- `build/hold/patch-specs/centrifuge-invariant.patch-spec.md` — held-surface + ledger-entry validators
+- `build/hold/patch-specs/centrifuge-package.patch-spec.md` — `./invariant` export + files + invariants peer dep + test devDeps
+- `build/hold/patch-specs/hold-tests.patch-spec.md` — the three test files into the centrifuge package's `tests/`
+- `build/hold/test/README.md`, `check-static.sh`, `test-unit-hold.sh`, `test-regression.sh`
+
+## Ledger entry schema (exact field names)
+
+`HeldEntry` = `{ ref: string, gate: 'x', class: FractalVerdict | null, coverable: boolean }` — `ref` = `String(claimRef)` of the held gate-x; `class` = verdict **at hold time** (null at a fresh start); `coverable` = `class === 'STASIS' || class === null` at entry, forced `false` by the dominated rule. Closed-ness is represented by **removal** from the ledger (no fifth field).
+
+## Held-surface event schema + emission site
+
+`'fractal/held-surface'` = `{ state: 'mechanical', source: 'mechanical', turnRef: number, held: string[], count: number }` (log-only, structure-only, `count === held.length`).
+
+Emission site: `packages/core/agent-loop/src/agent.ts`, inside the `if (!this.turnGate.emitted.has('x'))` block (`:302-316`), inserted **after** the claimRef capture `}` at `:305` and **before** `this.turnGate.emitted.add('x')` at `:306` — i.e. before the new `fractal/gate-x` append at `:307`. Condition: `decision.messages[0]?.source.kind === 'user'` AND open holds exist. Gates nothing.
+
+## Close rule
+
+The ONLY close path: in the fold's `fractal/gate-x` handler, a gate-x with `state === 'attested'` in a turn whose claim is human-authored (`state.claimIsHuman === true`) removes the open `x`-holds. The machine emits only `'mechanical'`/`'held-pending'`, never `'attested'`, so no machine event closes a hold; no live run closes a hold until step 6 wires the targeting.
+
+## L3 scope-update (old vs new)
+
+- **Old:** `const l3 = event.data.source === 'mechanical' && event.data.state !== 'mechanical'` (all five gate handlers; doc comment "non-mechanical state").
+- **New:** `const l3 = event.data.source === 'mechanical' && event.data.state === 'attested'` (doc comment: "`state: 'attested'` (machine-narrated certification)").
+
+`held-pending` is the hold doctrine's honest mark, not false authority; only machine-emitted `attested` is L3. The corruption mapping stays a PROPOSAL overall.
+
+## Deviations from DESIGN.md (forcing reason)
+
+- **D11** — the held-surface event carries refs + count, not per-entry verdicts/classes. Reason: the loop driver is the gate emitter, not the axis reader (step-3 D2); classes live in the fold snapshot.
+- **D12** — the close rule matches by **gate**, not per-ref. Reason: per-ref targeting is the classifier's (step 6); live step 5 has ≤1 open hold, so gate-matching is exact.
+
+Plus three **amendments** (not DESIGN.md deviations, recorded for honesty): **A14** stateVersion 1→2 (the `held` shape change must invalidate stale step-3 checkpoint rows); **A15** the fold now reads the verdict for the ledger (passive marking, not a drift action — scope-update to step 4's static "only-reader" test); **A16** export the centrifuge `./invariant` subpath (the companion existed since step 3 but was never exported — now needed by the structure-only test). Sourcing note: `step-4-scope.md` is absent from the workspace; its settled content was reconstructed from `BUILD-PHASE-HANDOFF-v4.md:11`, `round-4-verification.md:54`, and `commission-7.txt`.
+
+## Step 5 ↔ step 6 boundary
+
+- **Step 5 owns:** the ledger (enter on `held-pending`, the single close rule guarded by a human-claim turn, the dominated marking) + the surfacing (`fractal/held-surface` before the new gate-x) + the mechanical card `held` refs.
+- **Step 6 owns:** input classification (question/correction/continuation), mechanical per-`ref` targeting of a correction to a held gate, the `state: 'attested'` closure emission, and the re-opening mechanics at the held gate's S.
+
+The machine never attests, never acts on MOVING beyond step 4's stop-and-surface, and never stores content — the tests (f), (g), (h) assert each; Hermes applies and runs them, and the machine claims nothing passed.

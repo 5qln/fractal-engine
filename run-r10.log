@@ -1,0 +1,48 @@
+Commission #8 (D7) is written into `/home/deploy/fractal-engine/build/inheritance/`. Every anchor was read verbatim from the harness checkout at `44f6660` and grep-verified; nothing outside `build/inheritance/` was touched. I did not apply anything and did not run the checkout — Hermes applies and runs.
+
+## Files I wrote
+
+- `build/inheritance/design-note.md` — the full design (inheritance predicate, turnGate storage, re-hand, claimRef≥0 proof, delta, mode note, unblock, **FLIP section §7**, noted interactions, persistence note, deviations §10, step-6 boundary §11).
+- `build/inheritance/patch-specs/agent-loop.patch-spec.md` — the **single code target** (`packages/core/agent-loop/src/agent.ts`), hunks D1–D5 + two flagged stale-comment corrections. All anchors verbatim (verified: `:83-87`, `:309-311`, `:359-361`, `:367-369`, `:432`).
+- `build/inheritance/patch-specs/inheritance-tests.patch-spec.md` — places the spec into `packages/session/session-axis-enforcement/tests/inheritance.spec.ts` (that package already has every devDep; no package.json change).
+- `build/inheritance/inheritance.spec.ts` — tests (a)–(h).
+- `build/inheritance/test/check-static.sh`, `test-unit-inheritance.sh`, `test-regression.sh`, `README.md`.
+
+## The inheritance selection rule (exact predicate)
+
+```ts
+const parentHandoff = this.session.events.findLast(event => event.type === 'fractal/gate-b')
+this.turnGate.declaredField = parentHandoff === undefined
+  ? { anchor: this.turnGate.claimRef }            // true fresh start
+  : { ...parentHandoff.data.nextAxis.field }      // continuation — BYTE-EXACT
+```
+
+At gate-x the current turn's gate-b does not exist yet (it emits only in the turn's `finally`, `agent.ts:423-434`), so the last gate-b in the log **is** the parent's handoff (seed's parent handoff for a seeded first turn; previous turn's handoff for later turns). Inheritance copies `mode` + `anchor` verbatim, never accumulates.
+
+## The gate-b re-hand
+
+`turnGate` gains `declaredField: { mode?: 'inherited' | 'anchored'; anchor: number }` and `declaredDelta: number[]` (plus a per-turn reset to `{ anchor: -1 }` / `[]` beside the existing `claimRef = -1` reset). gate-x stores and emits them; gate-b emits **exactly** `nextAxis: { field: this.turnGate.declaredField, delta: this.turnGate.declaredDelta }` — never the `claimRef` fabrication. `nextClaimRef: ''` is left alone.
+
+## The delta declaration
+
+`declaredDelta = [this.turnGate.claimRef]` — the new surface's birth event reference (the turn's claim seq), an **event ref**, which §7 line 49 explicitly lists ("file paths, session ids, goal ids, event refs"). Declared fresh at each x-gate; never enters the equality test. Consequence: equal-field descents compute **STASIS**; `recast` becomes the same-surface arm, mechanically rare (a real descent's `[parentClaim]` vs `[childClaim]` can never collide across a seed boundary).
+
+## The mode note
+
+Unchanged, settled machine-side absence: the machine emits `anchor` only (`agent.ts:339-341`); `mode` (inherited vs anchored) is the human's x-gate confirmation, wired later at step 6. The fold's equality test (`centrifuge index.ts:53-56, 60-61`) keeps reducing to the anchor because both sides of the inherited chain stay mode-less; my spread copies `mode` when present (byte-exact whole-field inheritance) but mechanically it is never present, so nothing but the anchor crosses.
+
+## The FLIP (axis battery: old → new) and stay-green list
+
+**Flips (exactly 1 of 8):** `packages/session/session-axis-enforcement/tests/axis-enforcement.spec.ts` · `describe('a real fork descent …')` → `it('(a) a MOVING child aborts its return and lands the structure-only surface event')` (the REAL-loop arm, lines 186–217): OLD `stopReason 'aborted'` + one `fractal/axis-moved` + `turn/end.reason = { kind:'aborted', reason:{ kind:'hook', reason:'fractal-axis-drift' } }` → NEW `stopReason 'completed'` + **zero** `fractal/axis-moved` + `turn/end.reason = { kind:'completed' }` + fold verdict `'STASIS'` (mirrors my test (c)).
+
+**Stay green (7 of 8, unchanged):** the direct-listener `(a) MOVING refuses the return` (**the tamper/fail-closed arm — a child declaring a DIFFERENT anchor still → MOVING → axis-moved + cancel**), `(b) STASIS changes nothing`, `a fresh start (null) changes nothing`, `the parent is unaffected`, and all 3 `axis-invariant.spec.ts` structure-only tests.
+
+## Deviations from DESIGN.md
+
+**None substantive** — D7 is §7 line 48 (`child.axis.field := parent.nextAxis.field`) and the ∞0′ resolution (lines 70, 73) implemented literally. Logged as honest consequences, not deviations: (1) delta `[claimRef]` makes `recast` mechanically unreachable for real descents (commission rule 4's own resolution); (2) the §7 "else session id, else goal id" fallback collapses to its first rung because claimRef ≥ 0 is unconditional (`agent.ts:343-344` + the `:327-330` early-return guard) — already recorded at `centrifuge types.ts:21-23`, so no fallback code was written. Two stale **comments** are flagged for Hermes to correct (the "`delta` starts empty" comment at `agent.ts:338-341`; the "`nextAxis`… not the loop driver's" comment at `agent.ts:419-422`) — comment-only, A17c-style, no code semantics.
+
+## The D7 / step-6 boundary
+
+**D7 owns:** the mechanical field/delta transport — the gate-x inheritance selection and the gate-b re-hand. Nothing else.
+
+**Step 6 (classifier) owns:** (1) **mode marking** at the human's x-gate (`mode: 'inherited' | 'anchored'`, the only mechanical way the field's mode changes — D7 leaves both sides mode-less); (2) **hold-vs-inherited refinement** (a fresh session's turn 2+ should stop holding once the machine distinguishes first-declaration from continuation — D7 deliberately leaves the session-level `freshStart` hold untouched); (3) **correction targeting** (per-ref match + the `state: 'attested'` closure; step 5's close rule is gate-matching only).

@@ -5,10 +5,16 @@
 #
 #   (c) never-attests      — no centrifuge code path references any attestation
 #                            channel (approval / userQuestions / commands /
-#                            standing policy).
+#                            standing policy); the loop driver may READ the
+#                            'attested' gate STATE (hold-ledger derivation) but
+#                            never EMITS it.
 #   (d) no-MOVING-action   — outside the card module, no code reads the verdict
-#                            and branches on it (the verdict is RETURNED by
-#                            computeVerdict and ASSIGNED, never branched on).
+#                            and branches on it, EXCEPT the fold's hold-ledger
+#                            marking (step-5 scope-update, A15): the dominated
+#                            rule (`if (verdict === 'MOVING')`) and the
+#                            coverable-at-entry (`coverable: verdict === 'STASIS'
+#                            || verdict === null`). The loop driver and the type
+#                            table still never branch on the verdict.
 #
 # Failure output names file:line via grep -n.
 
@@ -31,11 +37,14 @@ FILES=(
 
 failures=0
 
-echo "== (c) never-attests: no attestation-channel reference =="
-ATTEST_RE='approval|userQuestions|user-questions|user_questions|commands|standing policy|attested'
+echo "== (c) never-attests: no attestation-channel reference ==="
+# Real channels only. The three-valued 'attested' GATE STATE is a log-event
+# field (types.ts), not a channel: the fold records it, the loop driver reads
+# it — nothing CALLS a channel.
+ATTEST_CHANNEL_RE='approval|userQuestions|user-questions|user_questions|commands|standing[ -]policy'
 for f in "${FILES[@]}"; do
   if [ -f "$f" ]; then
-    hits=$(grep -nE "$ATTEST_RE" "$f" || true)
+    hits=$(grep -nE "$ATTEST_CHANNEL_RE" "$f" || true)
     if [ -n "$hits" ]; then
       echo "FAIL: $f references an attestation channel:" >&2
       echo "$hits" >&2
@@ -44,25 +53,49 @@ for f in "${FILES[@]}"; do
   fi
 done
 
-echo "== (d) no-MOVING-action: the verdict is returned/assigned, never branched on =="
-# Any of these patterns is a branch ON the verdict's value (forbidden outside
-# the card module; the card module itself only returns/assigns it):
+echo "== (c2) the loop driver never EMITS an attested state (it may only READ it) =="
+# Emission form: `state: 'attested',` (with comma). The derivation reads
+# `event.data.state === 'attested'` (comparison, no comma) — allowed.
+LOOP="$HARNESS/packages/core/agent-loop/src/agent.ts"
+if [ -f "$LOOP" ]; then
+  emitted=$(grep -nE "state: 'attested'," "$LOOP" || true)
+  if [ -n "$emitted" ]; then
+    echo "FAIL: the loop driver emits state: 'attested' (a machine attestation):" >&2
+    echo "$emitted" >&2
+    failures=$((failures + 1))
+  fi
+fi
+
+echo "== (d) no-MOVING-action: verdict branched only by the hold-ledger marking (A15) =="
+# Forbidden outside the card module + the fold's ledger marking:
 #   if (... verdict ...)   verdict === / !==   switch (... verdict ...)
 #   case 'MOVING'|'STASIS'|'recast'   verdict ? ... : ...
-BRANCH_RE="if\s*\([^)]*verdict|verdict\s*[=!]==|switch\s*\([^)]*verdict|case\s+['\"](MOVING|STASIS|recast)['\"]|verdict\s*\?"
+BRANCH_RE="if\\s*\\([^)]*verdict|verdict\\s*[=!]==|switch\\s*\\([^)]*verdict|case\\s+['\\\"](MOVING|STASIS|recast)['\\\"]|verdict\\s*\\?"
+# The two SANCTIONED ledger-marking lines in the fold (step-5 A15):
+ALLOWED_RE="if \\(verdict === 'MOVING'\\)|coverable: verdict === 'STASIS' \\|\\| verdict === null"
+FOLD="$HARNESS/packages/session/session-projection-centrifuge/src/index.ts"
 for f in "${FILES[@]}"; do
   if [ -f "$f" ]; then
-    hits=$(grep -nE "$BRANCH_RE" "$f" || true)
-    if [ -n "$hits" ]; then
-      echo "FAIL: $f branches on the verdict (step 4 wires enforcement, not this commission):" >&2
-      echo "$hits" >&2
-      failures=$((failures + 1))
+    if [ "$f" = "$FOLD" ]; then
+      other=$(grep -nE "$BRANCH_RE" "$f" | grep -vE "$ALLOWED_RE" || true)
+      if [ -n "$other" ]; then
+        echo "FAIL: the fold branches on the verdict outside the ledger marking:" >&2
+        echo "$other" >&2
+        failures=$((failures + 1))
+      fi
+    else
+      hits=$(grep -nE "$BRANCH_RE" "$f" || true)
+      if [ -n "$hits" ]; then
+        echo "FAIL: $f branches on the verdict (the loop driver and the type table never branch):" >&2
+        echo "$hits" >&2
+        failures=$((failures + 1))
+      fi
     fi
   fi
 done
 
 if [ "$failures" -gt 0 ]; then
-  echo "STATIC PROHIBITIONS: FAIL ($failures file(s) violated)"
+  echo "STATIC PROHIBITIONS: FAIL ($failures violation(s))"
   exit 1
 fi
-echo "STATIC PROHIBITIONS: PASS — no attestation-channel reference; verdict returned/assigned, never branched on"
+echo "STATIC PROHIBITIONS: PASS — no attestation-channel reference; the loop driver never emits attested; verdict branched only by the fold's ledger marking"

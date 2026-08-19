@@ -1,0 +1,6 @@
+0cffe00eb14ed1714149cd26687e827ee93bcfa1f632a78a7d3daf268990eacc  ./packages/core/agent-loop/src/agent.ts
+187afa81ade21d9c9c4d0c126cfab48e283c67653a44133ed654a9645f4ce800  ./packages/core/session/src/types.ts
+33272d91cc9e50af08ab7efd0539b1e67059ec8164893b39fa7c2179d15a31c3  ./packages/session/session-axis-enforcement/tests/axis-enforcement.spec.ts
+2afd5595745e9105b7c1d173a00e7fac27862a52eac26db2ae62401a52d51222  ./packages/session/session-axis-enforcement/tests/axis-invariant.spec.ts
+e3144c53193200aab8f8b37df5f61db165f5d1006e4d118b701b2c56ff7a055b  ./packages/session/session-projection-centrifuge/src/index.ts
+b01cdd65346a85ac434a0b6f1ee727d34685bc9f175d30668e656767887c4a2e  ./packages/session/session-projection-centrifuge/src/types.ts

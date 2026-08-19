@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Static prohibitions checker — build step 4, scope-updated from step 3's
-# check-static.sh:
+# check-static.sh, and scope-updated again after step 5 (A18, D7 round):
 #
 #   (c) only-sanctioned-reader — outside computeVerdict (the fold unit), the
 #       verdict is READ and BRANCHED on by EXACTLY ONE code path: the single
 #       enforcement listener. Every other file in scope (fold, assembly types,
 #       the loop driver, the session type table) only computes/declares/assigns
-#       it and never branches on it.
+#       it and never branches on it. STEP-5 SCOPE-UPDATE (A18): the fold's
+#       ledger marking (passive: `coverable:` on hold entry, the dominated
+#       rule) legitimately reads the verdict — sanctioned separately in (c2);
+#       the enforcement listener remains the single ACTION reader.
 #   (d) fail-closed — the enforcement path references NO attestation channel
 #       (approval / userQuestions / commands / standing policy / attested).
 #
@@ -25,8 +28,9 @@ ALLOWED_BRANCH_FILES=(
 )
 
 # Everything else in scope must never branch on the verdict.
+# A18 scope-update: the fold's ledger marking (step 5, A15) is checked
+# separately in (c2) — passive marking only, never a drift action.
 NEVER_BRANCH_FILES=(
-  "$HARNESS/packages/session/session-projection-centrifuge/src/index.ts"
   "$HARNESS/packages/session/session-projection-centrifuge/src/types.ts"
   "$HARNESS/packages/core/agent-loop/src/agent.ts"
   "$HARNESS/packages/core/session/src/types.ts"
@@ -66,6 +70,26 @@ for f in "${ALLOWED_BRANCH_FILES[@]}"; do
 done
 if [ "$enforcement_branches" -eq 0 ]; then
   echo "FAIL: no enforcement path branches on the verdict (the single reader is missing or dead code)" >&2
+  failures=$((failures + 1))
+fi
+
+echo "== (c2) A18: the fold branches on the verdict ONLY at the two ledger-marking sites =="
+FOLD_INDEX="$HARNESS/packages/session/session-projection-centrifuge/src/index.ts"
+if [ -f "$FOLD_INDEX" ]; then
+  bad=0
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    case "$line" in
+      "            coverable: verdict === 'STASIS' || verdict === null,") ;;
+      "      if (verdict === 'MOVING') {") ;;
+      *) echo "FAIL: unsanctioned fold verdict branch: $line" >&2; bad=$((bad + 1)) ;;
+    esac
+  done < <(grep -nE "$BRANCH_RE" "$FOLD_INDEX" | sed 's/^[0-9]*://' | sort -u)
+  if [ "$bad" -ne 0 ]; then
+    failures=$((failures + 1))
+  fi
+else
+  echo "FAIL: fold index not found at $FOLD_INDEX" >&2
   failures=$((failures + 1))
 fi
 

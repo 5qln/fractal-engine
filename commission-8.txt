@@ -1,0 +1,84 @@
+COMMISSION #8 — D7: THE ∞0′ INHERITANCE — THE BYTE-EXACT AXIS HANDOFF
+
+You are the builder in the fractal-engine build. Steps 1–5 are CLOSED and committed — the harness checkout at /home/deploy/deepseek-harness is at 44f6660 ("fractal-engine: hold doctrine — hold ledger, fresh-start holds, held-surface (build step 5)"): boot gate, five gate events in the turn bracket, the centrifuge projection domain with the signature card (fractal/fold + fractal/assembly units, fractal/card checkpoint), the axis check enforcement (the single reader of the fold verdict on agent/turn-stopping — MOVING stops-and-surfaces via fractal/axis-moved; STASIS flows), and the hold doctrine (three-valued gate confirmation: fresh-start holds, the hold ledger, held-surface). Step 5 awaits the attester's word — it is NOT your scope.
+
+This commission is D7, settled with the attester for modularity: the ∞0′ INHERITANCE — the byte-exact copy of the axis field from parent to child (DESIGN.md §7 line 48: `child.axis.field := parent.nextAxis.field`). It is what makes real descents verifiable. Today every seeded descent computes MOVING and step 4 refuses it (fail-closed, honest — and unusable for descents). After this commission lands, real descents compute STASIS and complete. Step 6 (classifier) and step 7 (modes) are LATER — do not build them.
+
+THE SPEC (authoritative, read fully):
+- /home/deploy/fractal-engine/DESIGN.md — §7 (surface grammar, lines 44–53) and the ∞0′ resolution (lines 66–73) are the whole scope; §5 for the verdict/card context; skim the rest.
+- /home/deploy/fractal-engine/round-5-verification.md — what step 5 built and proved (the current state of the checkout).
+- /home/deploy/fractal-engine/round-4-verification.md — what step 4 built and proved, incl. the enforcement seam and the axis battery.
+- /home/deploy/fractal-engine/step-4-scope.md — the settled x-gate confirmation scope.
+- /home/deploy/fractal-engine/build/axis/design-note.md — YOUR OWN step-4 design (the enforcement seam, the one-reader rule, the fork-descent test).
+- /home/deploy/fractal-engine/build/hold/design-note.md — YOUR OWN step-5 design (the ledger, the fresh-start check).
+- /home/deploy/fractal-engine/THE-ONE-RULE.md, xyzab-one-flow.md, kernel.txt (sealed feaa46b4…859b, do not modify).
+
+THE MACHINERY, PRECISELY (DESIGN.md §7 + the ∞0′ resolution, lines 66–73):
+
+1. THE DEFECT (verified by Hermes against 44f6660): the loop driver fabricates the axis twice. At gate-x (claim admission) it declares `field: { anchor: this.turnGate.claimRef }` — the child's OWN claim — where a continuation must inherit the parent's handed field byte-exact. At gate-b (the handoff) it emits `nextAxis: { field: { anchor: this.turnGate.claimRef }, delta: [] }` — a FRESH fabrication instead of re-handing the field the turn actually ran on. Result: in every seeded descent the child's declared field ≠ the parent's handed field → the fold's computeVerdict reads field drift → MOVING → step 4 refuses the return. The verdict machinery itself is already byte-exact (verified below) — the fix is entirely in the loop driver's emission.
+
+2. THE INHERITANCE SELECTION (gate-x). At claim admission, before emitting gate-x, resolve the parent handoff: the most recent `fractal/gate-b` event in the session log (mechanically: `this.session.events.findLast(e => e.type === 'fractal/gate-b')` — at gate-x time the current turn's gate-b does not exist yet, so the last one IS the parent's: the fork seed's parent handoff for a seeded first turn, the previous turn's handoff for later turns). If it exists: the declared field := that gate-b's `nextAxis.field` BYTE-EXACT (mode + anchor copied verbatim — inheritance, never accumulation). If it does not exist (a true fresh start): emit `field: { anchor: claimRef }` as today, and VERIFY the §7 fallback chain — the field's anchor is "the cell's claim event reference, else the session id, else the goal id. Never empty — the field of openness itself is the axis." Cite the site where claimRef is captured before emission (agent.ts:343-344) and state whether claimRef ≥ 0 is guaranteed whenever gate-x emits; if not, implement the fallback mechanically (the loop driver has `this.id` as the session id — verify what is available and cite it).
+
+3. THE RE-HAND (gate-b). The loop driver must store what the turn DECLARED at its gate-x (field + delta — additive fields on the turnGate state object) and gate-b must hand EXACTLY that: `nextAxis: { field: <the turn's declared field>, delta: <the turn's declared delta> }`. Never the claimRef fabrication. The chain: turn N declares (inherited or anchored) → gate-b re-hands it → turn N+1 / the fork child inherits it. The emission site and the turnGate declaration are anchored below.
+
+4. THE DELTA — declared fresh at each x-gate (DESIGN.md §7 line 49; ∞0′ line 70: "the new surface's own references as the declared delta"). Today both sides declare `[]`, which would make every equal-field descent 'recast' (same surface) — wrong for a fork, where the child IS a new surface. Declare the minimal honest surface: the new surface's birth event reference (the turn's claimRef — an event ref, which §7 line 49 explicitly lists). State the exact delta content and cite §7. Consequence (verify and state): equal-field descents compute STASIS (fields equal, surfaces differ) — the healthy verdict; 'recast' becomes the same-surface arm, mechanically rare today — state that honestly in the design note.
+
+5. THE MODE — settled machine-side absence, do NOT change. The step-2/step-4 reading stands: the machine emits anchor only; mode (inherited vs anchored) is the human's x-gate confirmation mark, wired later (step 6). Anchors: the gate-x emission comment at agent.ts:339-341 ("`mode` (inherited vs anchored) is the human's x-gate confirmation (DESIGN.md §7), so only `anchor` is emitted") and the fold's computeVerdict comment at centrifuge index.ts:55-57 ("mode is absent at mechanical emission so the comparison reduces to the anchor"). Machine-side byte-exactness therefore = the anchor (plus mode when it appears). The fold's equality test keeps passing for the inherited chain because both sides stay mode-less. If you disagree, log it as a deviation with its forcing reason — but the inherited chain MUST compute fields-equal.
+
+6. THE UNBLOCK (the point of D7). After the patch: a seeded fork child's first gate-x field byte-equals the seed's parent gate-b field → computeVerdict = STASIS (deltas differ) → step 4 does NOT refuse → the descent completes (turn/end normal). Genuine drift (a child declaring a different anchor) still computes MOVING → step 4 still refuses. Fail-closed preserved; verified descents flow.
+
+7. THE FLIP — step-4 battery scope-update (PROPOSE it; Hermes applies, A17e precedent). The step-4 axis battery's real-fork-descent test asserted the PRE-inheritance world (seeded child declares its own claim → MOVING → refusal). Post-D7 the same scenario computes STASIS. Write in the design note, in a dedicated section: which axis-battery tests flip, and their exact NEW expectations (file: test name: old expectation → new expectation). Also state which battery assertions stay unchanged — the tamper arm (a child declaring a DIFFERENT anchor → MOVING + refusal) MUST stay green.
+
+8. NOTED INTERACTIONS (state them in the design note; build nothing):
+   - A fresh session's turn 2+ will now declare an INHERITED field while the step-5 fresh-start hold still fires per turn (freshStart is session-level — the round-5 record's D12 reviewer remark). That is step 5's settled behavior; the hold-vs-inherited refinement belongs to the classifier (step 6). Do not change the hold emission.
+   - The fold's handoffAndDeclared (centrifuge index.ts:300-315) selects handoff = last gate-b BEFORE the seed boundary and declared = the session's first own gate-x. Non-seeded sessions compute verdict null (no handoff) — unchanged by D7. The driver's inheritance selection (rule 2) is turn-local and strictly more general; the fold's seed-boundary verdict is what the enforcement reads. State this split precisely.
+   - No new event types, no payload SHAPE changes (only emission VALUES) → no gen-persistence-catalog run needed (A12 does not apply).
+
+VERIFIED ANCHORS (Hermes verified these against the checkout at 44f6660 TODAY; do not re-litigate):
+
+- Loop driver, packages/core/agent-loop/src/agent.ts:
+  - turnGate declaration :83-87 — `private readonly turnGate: { turnRef: number; claimRef: number; emitted: Set<'x' | 'y' | 'z' | 'a' | 'b'> }` (additive: store declaredField/declaredDelta here).
+  - freshStart :89 + :108 — `!session.events.some(event => event.type === 'session/end-seed')`; the seed boundary is appended only when a seed is supplied (packages/core/session/src/index.ts:545-546).
+  - gate-x emission block :342-371 — claimRef capture :343-344; held-surface :347-359 (do not disturb); `state: this.freshStart ? 'held-pending' : 'mechanical'` :364; `field: { anchor: this.turnGate.claimRef }` :368 (REPLACED by the inheritance selection); `delta: []` :369 (REPLACED by the fresh surface declaration).
+  - gate-b emission block :421-433 — `nextAxis: { field: { anchor: this.turnGate.claimRef }, delta: [] }` :432 (REPLACED by the re-hand of the turn's declared field/delta); `nextClaimRef: ''` :433 (leave).
+- Types (already D7-shaped — NO type changes):
+  - `FractalField { mode?: 'inherited' | 'anchored'; anchor: number }` — packages/session/session-projection-centrifuge/src/types.ts:26-29.
+  - `FractalAxis { field: FractalField; delta: number[] }` — :36-40.
+  - gate-x payload `field: { mode?: 'inherited' | 'anchored'; anchor: number }` — packages/core/session/src/types.ts:409.
+  - gate-b payload `nextAxis: { field: { mode?: 'inherited' | 'anchored'; anchor: number }; delta: number[] }` — :425.
+- Fold (already byte-exact — NO fold changes):
+  - computeVerdict — packages/session/session-projection-centrifuge/src/index.ts:58-64: fields equal iff `anchor === anchor && (mode ?? null) === (mode ?? null)`; else MOVING; then `setEquals(handoff.delta, declared.delta) ? 'recast' : 'STASIS'`; setEquals :67-71 (order-insensitive, de-duplicated).
+  - handoffAndDeclared :300-315 — handoff = last gate-b with seq < seedEndSeq (null for non-seeded); declared = the session's first own gate-x.
+  - Verdict computed at the gate-x fold :222-223 and in viewFold :319/:326.
+- Enforcement (untouched): packages/session/session-axis-enforcement/src/index.ts — the single MOVING reader; seam 'agent/turn-stopping' at packages/core/agent/src/runtime-types.ts:278; dispatch site agent.ts:397.
+
+Package lessons A6–A9 (step 3), A10–A13 (step 4), A17a–A17e (step 5) remain binding — see the round-3/4/5 verification records. No new package needed: the change is two emission sites + one state object in packages/core/agent-loop.
+
+THE THREE PROHIBITIONS (still binding, by construction):
+a. The machine NEVER attests — this commission touches NO attestation channel (approval, userQuestions, commands, standing policy). The machine copies the handed axis and re-hands it; it never certifies it.
+b. The machine NEVER acts on MOVING beyond stop-and-surface — step 4's enforcement is the ONLY MOVING action. The inheritance machinery never retries, corrects, or re-declares on MOVING.
+c. The machine NEVER stores content — fields/deltas are refs and numbers ONLY.
+
+DELIVERABLES — write ONLY into /home/deploy/fractal-engine/build/inheritance/ (you have read access to the whole checkout; write scope is that directory only):
+1. design-note.md — the inheritance design: the exact gate-x inheritance predicate (rule 2), the turnGate storage additions, the gate-b re-hand, the fresh-start anchor fallback verification (claimRef ≥ 0 proof or the implemented chain, cited), the delta declaration (exact content + §7 citation), the mode note (rule 5), the unblock verification (rule 6), the FLIP section (rule 7 — axis-battery tests, old→new expectations, plus the stay-green list), the noted interactions (rule 8), the persistence note (the declared field/delta are re-emitted within the same turn's bracket — no new persistence requirement; state it), every deviation from DESIGN.md with its forcing reason, and the step-6 boundary note (mode marking + hold-vs-inherited refinement are the classifier's).
+2. Patch specs — one .patch-spec.md per target file, format: "ANCHOR (verbatim) + INSERT BEFORE/AFTER", ADDITIVE ONLY — no deletions, no reordering of existing code. Every anchor must exist verbatim in the checkout at 44f6660 — grep the real files before writing each anchor. Target: packages/core/agent-loop/src/agent.ts (turnGate object, gate-x emission, gate-b emission). No fold, type, or known-event-types changes.
+3. Test battery in build/inheritance/test/ — falsifiable, runnable by Hermes against the patched checkout. Mirror build/axis/test/ and build/hold/test/ patterns (zstd session logs, `type` field, zero-based seq; env-export fix A9). Tests required:
+   (a) fresh-start-anchored — a fresh log (no gate-b, no end-seed): the first gate-x field = { anchor: claimRef } with mode absent; delta = the fresh surface declaration; the §7 never-empty property holds (claimRef ≥ 0 at emission — assert);
+   (b) seeded-inherits — a fork seed log (parent events incl. the parent's gate-b with nextAxis = the parent's declared field + delta, then session/end-seed): the child's first gate-x field byte-equals the seed handoff's field (anchor + absent mode); gate-x state stays 'mechanical' (step-5 behavior untouched);
+   (c) the-unblock — a REAL fork descent (step-4's harness pattern): the fold verdict on the seeded child computes STASIS (fields equal, deltas differ); NO fractal/axis-moved event; turn/end completes normally; no refusal/aborted-return events;
+   (d) tamper-still-refuses — a seeded child whose gate-x declares a DIFFERENT anchor than the handed field: verdict MOVING; step-4 enforcement fires (axis-moved surfaced, return refused) — the enforcement's fail-closed arm must stay green;
+   (e) turn-chain — one fresh session, turn 1 anchored; gate-b re-hands turn 1's declared field; turn 2's gate-x field byte-equals turn 1's declared field; turn 2's delta = turn 2's own claimRef;
+   (f) gate-b-rehand — for any turn: gate-b's nextAxis.field byte-equals THAT turn's gate-x field (never the claimRef fabrication); nextAxis.delta byte-equals the turn's declared delta;
+   (g) fold-unchanged — computeVerdict unit expectations unchanged (fields equal + surfaces equal → recast; fields equal + surfaces differ → STASIS; fields differ → MOVING; null handoff → null);
+   (h) structure-only — the new emissions carry refs/numbers only; the invariant companions stay green;
+   (i) regression — seal gate, turn bracket, card battery, the hold battery (20/20 — verify the seeded-no-hold test's expectations still hold: state stays mechanical), and the step-4 axis battery with the rule-7 FLIP applied.
+
+HONESTY RULES (standing, non-negotiable):
+- You cannot execute. Never claim any test "passed" — they are proposals; Hermes runs them. Design them so failure output pinpoints file:line and the exact event sequence.
+- Cite file + section for every design claim. Deviations from DESIGN.md only where the real machinery forces them; log each in design-note.md.
+- You do not apply patches and you do not run the checkout. You write; Hermes applies, runs, and reports evidence.
+- The machine never attests — that prohibition binds you too: no claim that the build is correct beyond what the tests, run by Hermes, prove.
+- Headless stays headless.
+- Change nothing outside build/inheritance/.
+
+END YOUR ANSWER WITH: the list of files you wrote; the inheritance selection rule (the exact predicate); the gate-b re-hand (exactly what turnGate stores and what gate-b emits); the delta declaration (exact content + the §7 citation); the mode note (one paragraph); the FLIP list (axis-battery test: old expectation → new expectation) and the stay-green list; every deviation from DESIGN.md with its forcing reason; and the exact boundary you propose between D7 (this commission) and step 6 (classifier: mode marking at the human's x-gate, hold-vs-inherited refinement, correction targeting).

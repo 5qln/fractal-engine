@@ -1,0 +1,21 @@
+fractal-engine: hold doctrine — hold ledger, fresh-start holds, held-surface (build step 5)
+
+The machine's first non-mechanical gate state. At a fresh start (no
+session/end-seed in the log) the loop driver emits gate-x with
+state: 'held-pending' — the machine proposes the hold; only the human
+closes it (the sole close path: an attested gate-x in a human-claim
+turn). The centrifuge fold's apply() becomes the ledger writer:
+HeldEntry { ref, gate, class, coverable } — enter on held-pending,
+close on attested+human-claim, dominated marking when the fold verdict
+computes MOVING (the movement rule as an invariant: MOVING never
+coverable). The held list rides the card (refs only; the rich ledger
+lives in the fold state, checkpointed at turn/end and detach —
+stateVersion bumped to 2). Open holds surface at the next human turn
+BEFORE the new gate-x via the log-only fractal/held-surface event
+(refs + count, structure-only, gates nothing). L3 scope-update: false
+authority is machine-emitted attested only; held-pending is the honest
+mark. Classifier (step 6), modes (step 7), and the D7 handoff
+inheritance (its own commission after) stay out of scope.
+
+Builder: dsh headless r9 (commission #7). Verifier: Hermes.
+Machine proposes; the human attests.

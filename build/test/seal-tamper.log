@@ -1,3 +1,40 @@
-$ node --import tsx/esm apps/cli/src/bin.ts --profile headless 'Reply with the single word: ok' --patch /home/deploy/fractal-engine/build/plugin/cordis.patch.yml
-error: unknown option '--patch'
+$ node --import tsx/esm apps/cli/src/bin.ts --patch /home/deploy/fractal-engine/build/plugin/cordis.patch.yml --profile headless 'Reply with the single word: ok'
+[fractal-engine] BOOT GATE REFUSED: kernel.txt at /home/deploy/fractal-engine/build/plugin/kernel.txt does not match the sealed kernel. measured bytes=219 (expected 217), newlines=9 (expected 9), sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834 (expected feaa46b4147d4e023cdd3fd59c051d063e8ec654ee7b38a481dcd5e4c781859b). Registering nothing; the boot gate is CLOSED, so no model call is gated open.
+/home/deploy/deepseek-harness/packages/boot/app-boot/src/index.ts:800
+    throw new Error(`${binName}: ${stage}: ${detail}${stack}`, { cause })
+          ^
+
+Error: dsh: plugin tree failed to load: failed to apply loader entry include (cordis:include): failed to apply loader entry fractal-engine (/home/deploy/fractal-engine/build/plugin/index.js): fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834)
+Error: fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834)
+    at new apply (file:///home/deploy/fractal-engine/build/plugin/index.js:73:11)
+    at Fiber.execute (/home/deploy/deepseek-harness/vendor/cordis/src/fiber.ts:253:30)
+    at <anonymous> (/home/deploy/deepseek-harness/vendor/cordis/src/fiber.ts:366:45)
+    at file:///home/deploy/.dsh/profiles/headless/#fractal-engine
+    at file:///home/deploy/.dsh/profiles/headless/#include
+    at boot (/home/deploy/deepseek-harness/packages/boot/app-boot/src/index.ts:800:11)
+    at async runProfile (/home/deploy/deepseek-harness/apps/cli/src/profile-boot.ts:248:15)
+    at async <anonymous> (/home/deploy/deepseek-harness/apps/cli/src/bin.ts:32:5) {
+  [cause]: Error: failed to apply loader entry include (cordis:include): failed to apply loader entry fractal-engine (/home/deploy/fractal-engine/build/plugin/index.js): fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834)
+      at updateError (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:26:10)
+      at Entry._init (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:287:13) {
+    [cause]: Error: failed to apply loader entry fractal-engine (/home/deploy/fractal-engine/build/plugin/index.js): fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834)
+        at updateError (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:26:10)
+        at Entry._init (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:287:13)
+        at async Entry.init (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:261:7)
+        at async Entry.update (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:172:41)
+        at async EntryGroup.create (/home/deploy/deepseek-harness/vendor/loader/src/config/group.ts:30:7)
+        at async Promise.allSettled (index 83)
+        at async EntryGroup.update (/home/deploy/deepseek-harness/vendor/loader/src/config/group.ts:71:24)
+        at async Include._apply (/home/deploy/deepseek-harness/vendor/include/src/index.ts:317:5) {
+      [cause]: Error: fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834)
+          at new apply (file:///home/deploy/fractal-engine/build/plugin/index.js:73:11)
+          at Fiber.execute (/home/deploy/deepseek-harness/vendor/cordis/src/fiber.ts:253:30)
+          at <anonymous> (/home/deploy/deepseek-harness/vendor/cordis/src/fiber.ts:366:45)
+          at file:///home/deploy/.dsh/profiles/headless/#fractal-engine
+          at file:///home/deploy/.dsh/profiles/headless/#include
+    }
+  }
+}
+
+Node.js v22.23.2
 [ELIFECYCLE] Command failed with exit code 1.
