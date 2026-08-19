@@ -42,11 +42,13 @@ else
   echo "  (one close path) $close_hits" >&2
 fi
 
-# 2. No machine event closes a hold: the loop driver emits only 'mechanical' and
-#    'held-pending' — it NEVER emits `state: 'attested'`.
-loop_attested=$(grep -nE "state: 'attested'" "$LOOP" || true)
+# 2. The machine never attests ON ITS OWN: the loop driver never emits a
+#    HARDCODED `state: 'attested'` literal. The step-6 closure records the
+#    human's word as `state: gateState` with `source: gateSource` ('emergent'
+#    iff the correction target is set) — never `source: 'mechanical'`.
+loop_attested=$(grep -nE "state:\s*'attested'" "$LOOP" || true)
 if [ -n "$loop_attested" ]; then
-  echo "FAIL: the loop driver emits `state: 'attested'` (a machine event closing a hold):" >&2
+  echo "FAIL: the loop driver hardcodes `state: 'attested'` (a machine-attested emission):" >&2
   echo "$loop_attested" >&2
   failures=$((failures + 1))
 fi

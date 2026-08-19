@@ -1,0 +1,79 @@
+I've completed the classifier design and written all deliverables into `build/classifier/`. All patch-spec anchors were verified verbatim against the checkout at `e86602a` (grep output above); the shell scripts pass `bash -n`. Nothing was executed — these are proposals for Hermes to apply and run.
+
+---
+
+## Files written (16, all under `/home/deploy/fractal-engine/build/classifier/`)
+
+1. `design-note.md` — the full classifier design (15 sections).
+2. `patch-specs/message-source.patch-spec.md` — `correctingRef?` on the `user` source (`packages/llm/llm/src/message.ts:101`).
+3. `patch-specs/session-types.patch-spec.md` — `fractal/gate-x.targetRef?` + the `fractal/classify` member (`packages/core/session/src/types.ts`).
+4. `patch-specs/known-event-types.patch-spec.md` — `fractal/classify` registration (A12, byte-equivalent of the generator output).
+5. `patch-specs/agent-loop.patch-spec.md` — classifier, closure, hold refinement, mode marking, `deriveOpenHeldRefs` per-ref lockstep, `freshStart` removal (HUNKs A1–A4).
+6. `patch-specs/centrifuge-index.patch-spec.md` — the per-ref close rule.
+7. `patch-specs/centrifuge-invariant.patch-spec.md` — `validateClassify` + dispatch.
+8. `patch-specs/classifier-tests.patch-spec.md` — places the three reference specs.
+9. `patch-specs/flips.patch-spec.md` — FLIP2 (inheritance test e) + the A19 static scope-update.
+10. `classifier-fold.spec.ts` — fold battery (L3-honesty, per-ref close, mode-marking fold).
+11. `classifier-loop.spec.ts` — loop-driver battery (a/b/d/e/f/g/i).
+12. `classifier-invariant.spec.ts` — structure-only battery (i).
+13. `test/check-static.sh` — the (h) never-gating static + A19.
+14. `test/test-unit-classifier.sh` — runs the three specs.
+15. `test/test-regression.sh` — regression (j).
+16. `test/README.md`.
+
+## The classifier's exact rules (deterministic, cited)
+
+Evaluated once per turn, at the gate-x block (`agent.ts:348`), signals from (1) the claim's source (`decision.messages[0]?.source.kind === 'user'`, `agent.ts:355`; `message.ts:101`), (2) the open holds (`this.deriveOpenHeldRefs()`, `agent.ts:267`), (3) the anchored/inherited predicate (`parentHandoff === undefined`, `agent.ts:375-378`):
+
+| class | predicate | gate-x state/source |
+|---|---|---|
+| **correction** | human claim AND `source.correctingRef` non-empty AND `deriveOpenHeldRefs().includes(correctingRef)` | `attested` / `emergent` |
+| **question** | human claim AND not-correction AND `parentHandoff === undefined` (anchored) | `held-pending` / `mechanical` |
+| **continuation** | human claim AND not-correction AND `parentHandoff !== undefined` (inherited) | `mechanical` / `mechanical` |
+
+Machine claims (`source.kind !== 'user'`) get **no** `fractal/classify` event. The classification is a **logged proposal** (`fractal/classify`, never branches control flow).
+
+## Correction wire + relay contract
+
+- **Wire:** `packages/llm/llm/src/message.ts:101` — `user: { kind: 'user' }` → `user: { kind: 'user'; correctingRef?: string }`. `correctingRef` = `String(claimRef)` of the held gate (same string as `HeldEntry.ref`, centrifuge `index.ts:230`).
+- **Relay contract (Hermes):** forward the human's confirmation as `createUserMessage({ content: [...], source: { kind: 'user', correctingRef: String(<held claimRef>) } })` via the normal `followup`/`send` path.
+- **Never gating:** absent/empty/malformed/stale `correctingRef` → classified question/continuation, never an error.
+
+## Closure event schema + emission site + L3 resolution
+
+Schema (the correction turn's single gate-x, `agent.ts:384-392`): `{ gate: 'x', state: 'attested', source: 'emergent', turnRef, claimRef, field: { ...declaredField, mode: 'anchored' }, delta, targetRef }`. Emitted inside the turn bracket, after the held-surface and the D7 inheritance selection, before the new work — the held-surface pattern (`agent.ts:352-366`).
+
+**L3 resolution:** the fold's L3 predicate is `source === 'mechanical' && state === 'attested'` (index.ts:207, unchanged). The closure emits `source: 'emergent'` — the learning-aligner's "the current carried the transition" mark (`xyzab-one-flow.md`; `types.ts:248`) — so (i) the human-word closure does **not** increment L3, (ii) a machine-attested gate (`source: 'mechanical'` + `state: 'attested'`) **still** increments L3, (iii) `claimIsHuman` stays satisfied (the correction turn's claim is `source.kind === 'user'`). Chosen over a separate closure event kind because it reuses the existing vocabulary and the existing close transition — the fold's only change is the per-ref refinement.
+
+## Per-ref close rule (fold) — old → new
+
+`centrifuge/src/index.ts:241-242`:
+- **OLD:** `if (isAttested && claimIsHuman) { nextState = { ...nextState, held: [] } }`
+- **NEW:** `held: event.data.targetRef === undefined ? [] : nextState.held.filter(entry => entry.ref !== event.data.targetRef)` — per-ref when a target is present; the target-less arm keeps the step-5 gate-matching close (so the step-5 close tests stay green).
+
+## Hold-refinement predicate — old → new
+
+`agent.ts:386`:
+- **OLD:** `state: this.freshStart ? 'held-pending' : 'mechanical'` (session-level `!events.some(end-seed)`).
+- **NEW:** `state: anchored ? 'held-pending' : 'mechanical'` where `const anchored = parentHandoff === undefined` — the **same** predicate as the D7 inheritance selection (`agent.ts:375-378`). `freshStart` becomes dead and is removed (HUNK A3).
+
+## Mode-marking design + verdict-interplay proof
+
+On correction, `this.turnGate.declaredField = { ...declaredField, mode: 'anchored' }` (the confirmed fresh declaration; after rule 5 every hold is anchored). The marked field rides the re-hand (gate-b, `agent.ts:454`) and the D7 byte-exact inheritance (`agent.ts:376-378`), so both sides carry `mode` on the next descent → `computeVerdict` reduces to the anchor → **STASIS**. A child that drops the mode → mode-carrying vs mode-less → **MOVING** (the fail-closed false-declaration catch). The `'inherited'` arm is symmetric in the fold vocabulary, proven at the fold level (not loop-reachable in step 6). Proven by `classifier-fold.spec.ts` (computeVerdict cases) and `classifier-loop.spec.ts` test (e) (mark → re-hand → fork → STASIS).
+
+## FLIP2 list + stay-green list
+
+**Flips (exactly one):** `packages/session/session-axis-enforcement/tests/inheritance.spec.ts` · `(e) turn-chain` (line 276): `expect(gateX2.data.state).toBe('held-pending')` → `expect(gateX2.data.state).toBe('mechanical')` (comment updated). The hold battery proper never asserted turn-2-holds, so it has **no** flip (20/20 stays).
+
+**Stay-green:** `hold-loop.spec.ts` (a) fresh-start hold, (b) seeded no-hold, (e) surfaces-first; `hold.spec.ts` ledger close tests + L3 tests + dominated + checkpoint; `hold-invariant.spec.ts` (7); `inheritance.spec.ts` (a)–(d),(f)–(h); `axis-enforcement.spec.ts` + `axis-invariant.spec.ts` (8/8).
+
+## Deviations from DESIGN.md (with forcing reasons)
+
+- **D13 — structured `source.correctingRef`, not a content convention:** rule 1 requires deterministic classification with "no model call, no second authority"; a structured ref is one `.includes()`, a content convention would parse prose and misfile.
+- **D14 — `'inherited'` mode is fold-symmetric, not loop-reachable in step 6:** rule 5 removes inherited holds, so a live "confirmed continuation" cannot occur; the arm is proven at the fold level, not fabricated.
+- **A19 — static scope-update** (hold `check-static.sh` (f) item 2 re-scoped to "never machine-attested") and **`freshStart` dead-field removal** — execution necessities forced by rule 5.
+
+## Step 6 / step 7 boundary
+
+**Step 6 owns:** input classification (question/correction/continuation via `fractal/classify`), correction targeting (per-ref close + the attested/emergent closure), re-open-at-S (the closure-as-gate-x), the hold-vs-inherited refinement (`anchored`), and the mode marking (human's x-gate confirmation records `mode`, propagating through re-hand + inheritance).
+**Step 7 (modes) owns, out of scope:** Standard/Code/Minimal/Creator mode semantics (§8), standing-policy coverage of held STASIS-class gates (§6 line 41), and any mode-dependent card emission or boot-time cell-ness decision.

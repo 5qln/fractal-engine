@@ -6,8 +6,10 @@
 #   (c) never-attests      — no centrifuge code path references any attestation
 #                            channel (approval / userQuestions / commands /
 #                            standing policy); the loop driver may READ the
-#                            'attested' gate STATE (hold-ledger derivation) but
-#                            never EMITS it.
+#                            'attested' gate STATE (hold-ledger derivation) and
+#                            EMITS it only as the step-6 closure — the human's
+#                            word, `state: gateState` under the correction
+#                            target (A20 scope-update).
 #   (d) no-MOVING-action   — outside the card module, no code reads the verdict
 #                            and branches on it, EXCEPT the fold's hold-ledger
 #                            marking (step-5 scope-update, A15): the dominated
@@ -53,15 +55,26 @@ for f in "${FILES[@]}"; do
   fi
 done
 
-echo "== (c2) the loop driver never EMITS an attested state (it may only READ it) =="
-# Emission form: `state: 'attested',` (with comma). The derivation reads
-# `event.data.state === 'attested'` (comparison, no comma) — allowed.
+echo "== (c2 / A20) the loop driver never hardcodes an attested emission (attested only via the emergent closure) =="
+# A20 scope-update (step 6): the closure records the human's word as
+# `state: gateState` — attested is assigned ONLY under the correction target
+# and paired with `source: gateSource` ('emergent' iff correction). No
+# hardcoded `state: 'attested',` emission form may exist (that would be a
+# machine attestation). The derivation reads `event.data.state === 'attested'`
+# (comparison, no comma) — allowed.
 LOOP="$HARNESS/packages/core/agent-loop/src/agent.ts"
 if [ -f "$LOOP" ]; then
   emitted=$(grep -nE "state: 'attested'," "$LOOP" || true)
   if [ -n "$emitted" ]; then
-    echo "FAIL: the loop driver emits state: 'attested' (a machine attestation):" >&2
+    echo "FAIL: the loop driver hardcodes state: 'attested' (a machine attestation):" >&2
     echo "$emitted" >&2
+    failures=$((failures + 1))
+  fi
+  # Positive guard: attested is assigned only under the correction target, and
+  # the closure source is emergent iff the target is set.
+  attested_guard=$(grep -nF "if (correctionTarget !== undefined) gateState = 'attested'" "$LOOP" || true)
+  if [ -z "$attested_guard" ]; then
+    echo "FAIL: the closure's attested state is not guarded by the correction target:" >&2
     failures=$((failures + 1))
   fi
 fi

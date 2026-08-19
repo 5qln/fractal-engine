@@ -1,0 +1,76 @@
+COMMISSION #9 — BUILD STEP 6: THE CLASSIFIER — MECHANICAL INPUT CLASSES, CORRECTION TARGETING, THE ATTESTED CLOSURE
+
+You are the builder in the fractal-engine build. Steps 1–5 AND the D7 ∞0′ inheritance are CLOSED, verified, committed, and attested — the harness checkout at /home/deploy/deepseek-harness is at e86602a ("fractal-engine: ∞0′ inheritance — byte-exact axis handoff, gate-x inheritance + gate-b re-hand (D7)"): boot gate; five gate events; the centrifuge projection domain + signature card; the axis check enforcement (the single MOVING reader — stop-and-surface); the hold doctrine (three-valued gate confirmation, the hold ledger, held-surface); and the inheritance (gate-x copies the parent's handed field byte-exact, gate-b re-hands the turn's declared axis, delta=[claimRef], real descents compute STASIS and complete). Step 6 opens now, per DESIGN.md §6 line 42: the classifier. Step 7 (modes) is LATER — do not build it.
+
+THE SPEC (authoritative, read fully):
+- /home/deploy/fractal-engine/DESIGN.md — §6 (lines 36–42, the whole scope), §5 (card/verdict context), §7 (the field/mode grammar — the mode marking you build lives there); skim the rest.
+- /home/deploy/fractal-engine/step-4-scope.md — the settled x-gate confirmation scope: human-only, via the relay chain (him → Hermes → dsh); the confirmation rides back down the same chain. THE definitive framing for this commission.
+- /home/deploy/fractal-engine/round-6-verification.md + round-5-verification.md — what closed and what remains (the honest remainders are step 6's job).
+- /home/deploy/fractal-engine/build/inheritance/design-note.md — YOUR OWN D7 design; §11 is the D7/step-6 boundary you now own: (1) mode marking at the human's x-gate, (2) the hold-vs-inherited refinement, (3) correction targeting + the attested closure.
+- /home/deploy/fractal-engine/build/hold/design-note.md — YOUR OWN step-5 design; its D12 (the close rule is gate-matching; per-ref targeting is step 6's) and its flagged one-line hold narrowing ("if the attester instead intends ONLY the first gate-x of a fresh session to hold, the check becomes !events.some(end-seed) && !events.some(gate-x)" — D7 makes the cleanest form available, see rule 5 below).
+- /home/deploy/fractal-engine/THE-ONE-RULE.md, xyzab-one-flow.md, kernel.txt (sealed feaa46b4…859b, do not modify).
+
+THE MACHINERY, PRECISELY (DESIGN.md §6 + step-4-scope.md + the D7 boundary):
+
+1. THE CLASSIFIER — PROPOSES, NEVER GATES. §6 line 42: "Inputs are classified mechanically — question (opens a cell) / correction (targets a held gate) / continuation (feeds the open turn) — proposed by a classifier, never gating." Every human claim (user/message, source.kind === 'user', admitted at the loop driver's claim-admission site) is classified into exactly one of the three classes. The classification is a LOGGED PROPOSAL — it never branches the loop driver's control flow, never blocks, redirects, or reorders the turn. Design the mechanical signals with citations (the claim's content, the open holds from deriveOpenHeldRefs, the turn/inbox state) and state the exact classifier (deterministic rules, cited — no model call, no second authority). Decide where it lives: extend packages/core/agent-loop (the claim-admission site) or a new package (if new: the A6 build-graph plumbing + an invariant companion are mandatory). If you introduce a new log event for the classification (e.g. under the fractal/ namespace), A12 applies: session types + known-event-types + gen-persistence-catalog, adopt ITS output as canonical.
+
+2. THE CORRECTION TARGETING + THE ATTESTED CLOSURE. §6 line 40: "A correction is both the attestation of what was held and the new input that re-opens the cycle at that gate's S." Step 5's close rule (centrifuge index.ts:241-242) closes on an attested gate-x in a human-claim turn, gate-matching only (held: []). Step 6 refines it to PER-REF: a human correction targets ONE open held ref (HeldEntry.ref, index.ts:230); the closure removes EXACTLY that entry, not the whole gate's set. The closure is the machine RECORDING the human's word — the human's correction IS the attestation; the machine never attests on its own authority.
+   THE L3 CRUX (resolve it precisely, cite it, test it): the fold's L3 predicate (index.ts:207) counts `source === 'mechanical' && state === 'attested'` as false authority. Your closure must NOT trip L3 while still satisfying the close rule's human-claim requirement. Weigh the options with citations: the closure event records a transition CARRIED BY THE HUMAN'S WORD (the learning-aligner's own 'emergent' mark — "the current carried the transition") versus a separate closure event kind. Whatever you choose: (i) the human-word closure does NOT increment L3, (ii) a machine-attested gate still DOES increment L3 (the false-authority arm stays load-bearing), (iii) the close rule's claimIsHuman requirement stays satisfied. The emission site: the loop driver, inside the correction turn's bracket, before the new work (the held-surface pattern, agent.ts:353-363 — surfacing the ledger, never gating).
+
+3. RE-OPENING AT THE HELD GATE'S S. The correction is the new input that re-opens the cycle at that gate's S — the corrected claim proceeds as the turn's claim. State exactly what "re-opens at that gate's S" means mechanically in the current machinery (the turn bracket, the gate chain, the axis) and what you do NOT build (a full gate re-emission is not the intent — cite §6).
+
+4. THE RELAY CONTRACT. step-4-scope.md: the confirmation surface is where the human is — the relay chain (him → Hermes → dsh); nothing in dsh asks a human directly. The human's word arrives as a user/message claim. The correction's TARGET must therefore ride IN the claim mechanically. Design the exact wire (e.g. a structured field on the claim, or a content convention) with citations, and state the relay-side contract explicitly as an interface note: what the relay (Hermes) must include when forwarding the human's word so the classifier can target it. Never gating: an unparseable claim is classified as a question/continuation, never an error path.
+
+5. THE HOLD-VS-INHERITED REFINEMENT. The D7 boundary item 2: a fresh session's turn 2+ declares an INHERITED field (a prior gate-b exists) while the step-5 session-level freshStart hold still fires per turn — the round-5 D12 reviewer remark. Refine: the hold fires ONLY at a true fresh declaration — the machine proposes the hold only when the declaration is ANCHORED (no parent handoff), i.e. the SAME predicate as the D7 inheritance selection (agent.ts:376-381: parentHandoff === undefined → anchored). Turn 1 of a fresh session: anchored → holds. Turn 2+: inherited → mechanical, no hold. Seeded first turn: inherited → mechanical (unchanged). The open hold from turn 1 stays open and still surfaces (held-surface unchanged). Cite the flag in the hold design note.
+
+6. MODE MARKING AT THE HUMAN'S X-GATE. The D7 boundary item 1: mode (inherited | anchored) is the human's x-gate confirmation mark — the machine leaves both sides mode-less; step 6 is the only mechanical way the field's mode changes. Design: when the human's word confirms a declaration (the fresh-start hold closure), the mode is recorded on the field ('anchored' for a confirmed fresh declaration; 'inherited' for a confirmed continuation). CRUX (cite and test the verdict interplay): computeVerdict compares (mode ?? null) on both sides — a mode-carrying side versus a mode-less side computes MOVING. Design the marking so the confirmed chain keeps computing correctly across the next descent (e.g. what the re-hand carries after marking), and prove it with a unit test through the fold.
+
+7. THE FLIP2 — hold-battery scope-update (PROPOSE it; Hermes applies, A17e precedent). The refinement (rule 5) changes the fresh-session behavior the step-5 battery asserted (the per-turn hold). Write a dedicated FLIP2 section in the design note: which hold tests flip and their exact NEW expectations (file: test name: old → new). Also the stay-green list (the seeded-no-hold test, the ledger close tests, the L3 tests).
+
+VERIFIED ANCHORS (Hermes verified these against the checkout at e86602a TODAY; do not re-litigate):
+
+- Loop driver, packages/core/agent-loop/src/agent.ts:
+  - freshStart :93 (+ assignment ~:112) — session-level check.
+  - deriveOpenHeldRefs :267 — the open refs (held-pending gate-x refs minus closed ones).
+  - held-surface emission :353-363 — the surfacing pattern (structure-only, before the new gate-x, never gating).
+  - the D7 inheritance selection :376-381 — `parentHandoff === undefined ? { anchor: claimRef } : { ...parentHandoff.data.nextAxis.field }` (the anchored-declaration predicate you reuse for the hold refinement).
+  - gate-x state selection :386 — `state: this.freshStart ? 'held-pending' : 'mechanical'`.
+  - the mechanical card's held :497 — `held: this.deriveOpenHeldRefs()`.
+- Fold, packages/session/session-projection-centrifuge/src/index.ts:
+  - L3 predicate :207 (gate-x; :256 gate-y, :267 gate-z) — `source === 'mechanical' && state === 'attested'`.
+  - HeldEntry :230 — `ref: String(event.data.claimRef)`.
+  - the close rule :241-242 — `if (isAttested && claimIsHuman) { nextState = { ...nextState, held: [] } }` (the gate-wide close you refine to per-ref).
+  - computeVerdict :58-64 — byte-exact anchor + `(mode ?? null) === (mode ?? null)`; setEquals for deltas.
+- Types: FractalField { mode?: 'inherited' | 'anchored'; anchor: number } — packages/session/session-projection-centrifuge/src/types.ts:26-29; gate-x payload field — packages/core/session/src/types.ts:409; the state union 'attested' | 'held-pending' | 'mechanical' — :246.
+
+Package lessons A6–A9 (step 3), A10–A13 (step 4), A17a–A17e (step 5), A18 (D7) remain binding — see the round-3/4/5/6 verification records.
+
+THE THREE PROHIBITIONS (still binding, by construction):
+a. The machine NEVER attests — the classifier classifies and records; the closure records the HUMAN'S word (a human-authored claim); the machine never emits an attested state on its own authority. L3 stays load-bearing and must still fire on machine-attested.
+b. The machine NEVER acts on MOVING beyond stop-and-surface — the classifier never reads the verdict, never retries or corrects on MOVING. Step 4's enforcement remains the single MOVING action.
+c. The machine NEVER stores content — classifications, targets, and closures carry refs/counts/classes/verdicts ONLY.
+
+DELIVERABLES — write ONLY into /home/deploy/fractal-engine/build/classifier/ (read access to the whole checkout; write scope is that directory only):
+1. design-note.md — the classifier design: the three classes + the exact deterministic signals (cited), the classification event schema, the correction wire + relay contract, the per-ref close rule change (fold), the attested closure emission (exact event shape, site, L3 resolution with citation), the re-opening semantics (rule 3), the hold refinement (rule 5, exact predicate), the mode marking (rule 6, with the verdict-interplay proof), the FLIP2 section, every deviation from DESIGN.md with its forcing reason, and the step-7 boundary note.
+2. Patch specs — one .patch-spec.md per target file, format: "ANCHOR (verbatim) + INSERT BEFORE/AFTER", ADDITIVE ONLY — no deletions, no reordering. Every anchor must exist verbatim in the checkout at e86602a — grep the real files before writing each anchor.
+3. Test battery in build/classifier/test/ — falsifiable, runnable by Hermes against the patched checkout. Mirror build/inheritance/test/ patterns. Tests required:
+   (a) classify-question — a human question claim → classified question, logged; the turn proceeds normally (never gating);
+   (b) correction-targets-ref — a human correction targeting an open held ref R → the closure records the attested gate-x on a human-claim turn; the fold closes EXACTLY ref R (other open refs stay open);
+   (c) L3-honesty — the human-word closure does NOT increment L3; a machine-attested gate still increments L3;
+   (d) reopen-at-S — the corrected turn proceeds with the corrected claim as the new input (turn completes normally, the axis machinery stays consistent);
+   (e) mode-marking — the human's confirmation records the field's mode ('anchored' on a confirmed fresh declaration; 'inherited' on a confirmed continuation); the fold's verdict arms compute correctly through the marking AND the next descent;
+   (f) hold-refinement — fresh turn 1 holds (anchored); fresh turn 2+ does NOT hold (inherited, mechanical); a seeded first turn does NOT hold; the open turn-1 hold still surfaces at turn 2;
+   (g) continuation-class — a continuation claim (feeds the open turn) is classified continuation (state the mechanical distinction from question, cited);
+   (h) never-gating (static) — the classifier's output never branches the loop driver's control flow (proposal only); no attestation-channel reference; the machine never emits attested on its own;
+   (i) structure-only — classifications/targets/closures carry refs/numbers only; the invariant companions stay green;
+   (j) regression — seal gate, turn bracket, card battery, the inheritance battery (13/13), the axis battery (8/8, flipped), and the hold battery (20/20) with the FLIP2 applied.
+
+HONESTY RULES (standing, non-negotiable):
+- You cannot execute. Never claim any test "passed" — they are proposals; Hermes runs them. Design them so failure output pinpoints file:line and the exact event sequence.
+- Cite file + section for every design claim. Deviations from DESIGN.md only where the real machinery forces them; log each in design-note.md.
+- You do not apply patches and you do not run the checkout. You write; Hermes applies, runs, and reports evidence.
+- The machine never attests — that prohibition binds you too: no claim that the build is correct beyond what the tests, run by Hermes, prove.
+- Headless stays headless.
+- Change nothing outside build/classifier/.
+
+END YOUR ANSWER WITH: the list of files you wrote; the classifier's exact rules (question/correction/continuation signals, cited); the correction wire + the relay contract; the closure event schema (exact field names) + emission site (file:line) + the L3 resolution; the per-ref close rule (old → new); the hold-refinement predicate (old → new); the mode-marking design + the verdict-interplay proof; the FLIP2 list (hold-battery test: old expectation → new expectation) and the stay-green list; every deviation from DESIGN.md with its forcing reason; and the exact boundary you propose between step 6 and step 7 (modes).
