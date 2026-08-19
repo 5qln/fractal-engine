@@ -23,7 +23,7 @@ Error: fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, 
         at async Entry.init (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:261:7)
         at async Entry.update (/home/deploy/deepseek-harness/vendor/loader/src/config/entry.ts:172:41)
         at async EntryGroup.create (/home/deploy/deepseek-harness/vendor/loader/src/config/group.ts:30:7)
-        at async Promise.allSettled (index 83)
+        at async Promise.allSettled (index 84)
         at async EntryGroup.update (/home/deploy/deepseek-harness/vendor/loader/src/config/group.ts:71:24)
         at async Include._apply (/home/deploy/deepseek-harness/vendor/include/src/index.ts:317:5) {
       [cause]: Error: fractal-engine boot gate failed: kernel mismatch (bytes=219, newlines=9, sha256=f66eefb71c76d40dcf1464fd96c69b91b5f7e8c8ded4752bc9934e7b50251834)

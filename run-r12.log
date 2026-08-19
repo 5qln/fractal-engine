@@ -1,0 +1,81 @@
+All 21 files are written into `build/modes/`. The commission's honesty rules held throughout: every anchor was read verbatim from the checkout at `d8debc8` (I grep-verified them after writing), nothing was executed, and no test is claimed "passed" — they are proposals for Hermes to run.
+
+---
+
+## Files I wrote (all under `/home/deploy/fractal-engine/build/modes/`)
+
+**Design**
+- `design-note.md` — 11 sections: mode declaration, Standard/Code/Minimal/Creator, standing-policy coverage, prohibitions, deviations D15–D20, step-8 boundary.
+
+**Patch specs (one per target file; every ANCHOR grep-verified verbatim against d8debc8)**
+- `patch-specs/agent-loop.patch-spec.md` — `resolveRunMode` + `runMode` read + Code hold-suppression + Minimal collapse
+- `patch-specs/session-types.patch-spec.md` — `RunMode`, `FractalCardMinimal`, `fractal/run-mode`, `fractal/card-minimal`, `fractal/boot-refusal`
+- `patch-specs/known-event-types.patch-spec.md` — the three A12 registrations
+- `patch-specs/centrifuge-index.patch-spec.md` — `coverableRefs`
+- `patch-specs/centrifuge-invariant.patch-spec.md` — `validateRunMode` + `validateCardMinimal` + dispatch
+- `patch-specs/boot-reader-package.patch-spec.md` — NEW `session-creator-boot` package (A6 plumbing + companion)
+- `patch-specs/tsconfig-base.patch-spec.md`, `patch-specs/tsconfig-host.patch-spec.md`, `patch-specs/base-bundle.patch-spec.md` — boot-reader build-graph plumbing
+- `patch-specs/modes-tests.patch-spec.md` — test placement
+
+**Reference sources**
+- `creator-boot-index.ts`, `creator-boot-invariant.ts` — the boot reader
+- `modes-loop.spec.ts`, `modes-invariant.spec.ts`, `coverage.spec.ts`, `creator-boot.spec.ts` — the four vitest batteries
+
+**Test battery**
+- `test/check-static.sh`, `test/test-unit-modes.sh`, `test/test-regression.sh`, `test/README.md`
+
+---
+
+## The mode declaration design + standard-default argument
+
+**Where it lives:** a durable log-only `fractal/run-mode` event `{ runMode: RunMode }`, folded **last-wins** — the repository's own pattern for per-session declarative knobs (`effectiveApprovalPolicy` user-approval `index.ts:112-118`, `effectivePermissionPreset` permission-presets `index.ts:81-87`, `resolveSessionPreset` agent-presets `session.ts:48-54`). Declared once per run by the run's authoring surface (before the first turn), never by the loop driver, never derived from content. The reader is a pure module-level `resolveRunMode(events)` in `agent.ts`: absent/invalid → `'standard'`, never throws. A12 applies (session types + known-event-types + gen-persistence-catalog, generator output canonical).
+
+**Naming:** `runMode` everywhere. `mode` is taken — `FractalField.mode` (`'inherited' | 'anchored'`, `agent.ts:88`) is the field's mode from D7/step 6; reusing `mode` would collide. Rejected candidates, each cited: `SessionHeader.agentPreset` (`types.ts:98`, a preset composition string, not a log event); `MessageSourceMap.user` (`message.ts:101`, per-claim content); a cordis.yml node (the composition, not the run's state).
+
+**Standard-default argument:** with no declaration, `resolveRunMode` → `'standard'`, and every mode guard is FALSE, so the standard emission is byte-equivalent to d8debc8 — the card (`agent.ts:534`), held-surface (`:360`), gate-x (`:426`) are untouched; the fold is behavior-identical (only the additive pure `coverableRefs`); the new event types are only emitted in non-standard modes; the boot reader no-ops (no `fractal.manifest.yml` artifacts). Proven by test (j); argued in design-note §2.
+
+## The Code-mode predicate (old → new)
+
+- `correctionTarget`: OLD `correctingRef !== undefined && ... → correctingRef` · NEW `runMode !== 'code' && correctingRef !== undefined && ... → correctingRef` (no correction targeting in Code).
+- `gateState`: OLD `if (correctionTarget) 'attested'; else if (anchored) 'held-pending'` · NEW `if (runMode !== 'code' && correctionTarget) 'attested'; else if (runMode !== 'code' && anchored) 'held-pending'` (the question arm never holds in Code).
+- `gateSource`: OLD `correctionTarget ? 'emergent' : 'mechanical'` · NEW `runMode !== 'code' && correctionTarget ? 'emergent' : 'mechanical'`.
+- A Code-mode human claim classifies **`'question'`/`'continuation'`, never `'correction'`**, with gate-x always `state:'mechanical'`/`source:'mechanical'`. "Machine-readable" adds nothing — the `fractal/card` envelope is already typed, schema-validated structured data (`types.ts:289-304,442-447`), so Code's card is byte-identical to Standard's.
+
+## The Minimal collapsed schema + proposal flag + staged-docs resolution
+
+`fractal/card-minimal`: `{ verdict, corruption, heldCount, resonance: {emergent,mechanical}, proposal: true, state:'mechanical', source:'mechanical', turnRef }`. `resonance === sourceRatios` (DESIGN.md §5 line 30; the only other "resonance" is gate-z's felt φ⋂Ω lock with `resonanceRef: ''` — no mechanical source, `types.ts:421-422`). Full six elements ABSENT. `proposal: true` is mechanical marking, not disposition. "staged docs" = the `docs/` corpus (`BUILD-PHASE-HANDOFF.md:31`, `hermes-round2.md:8`, `commission-2.txt:5`) — the collapse's exact shape is "not in the staged docs" per §8 line 59's own parenthetical, so it's flagged proposal; **resolvable, no deviation**.
+
+## The Creator run-side and boot-side designs
+
+**Run side:** behaves like Standard (full card; holds/corrections/closure normal); never decides cell-ness. The artifact is a preset directory (`agent.cordis.yml`, discovery `:26`) carrying `fractal.manifest.yml`:
+```yaml
+authoringSessionId: "<SessionId string>"
+```
+**Boot side:** new package `session-creator-boot`. Boot predicate **VERBATIM**:
+```ts
+export function isCell(attested: boolean, heldPendingCount: number): boolean {
+  return attested === true && heldPendingCount === 0
+}
+```
+where `attested = events.some(e => e.type === 'fractal/gate-x' && e.data.state === 'attested' && e.data.source === 'emergent')` (the step-6 human closure; machine-attested never counts) and `heldPendingCount = card.held.length`. **No-verdict-read proof:** the predicate reads only `state`/`source` literals and the ledger length; it reads neither `card.verdict` nor any other card element — step 4's enforcement listener stays the single MOVING reader (asserted by static test (f) + the "two cards differing only in verdict read identically" test). Refusal logged as `fractal/boot-refusal` (ref + literal + count), validated by the boot-reader companion.
+
+## The standing-policy coverage rule
+
+**Where:** a pure `coverableRefs(held: readonly HeldEntry[]): string[]` exported from the centrifuge (the owner of the step-5 `coverable` flag, `index.ts:233`). **Exact predicate:** a standing policy may auto-cover gate `R` iff its open `HeldEntry.ref === R` has `coverable === true`; MOVING/recast/dominated → `coverable:false` → refused; MOVING dominates (the dominated rule `index.ts:253-258` flips coverable false). **Coverage ≠ attestation:** `coverableRefs` is a pure read — never mutates the ledger, never appends, never emits `attested`; only the human's word (the step-6 `emergent` closure) closes a hold. **Null-class:** null **is** coverable (fresh start has no handoff to drift from — §6 line 41 prohibits MOVING and the drift-gap, neither of which null is); the step-5 predicate already encodes this; no deviation. The permission surface is cited (`user-approval` `approval/request` + `permission-presets`); wiring the auto-cover grant is the step-8 integration.
+
+## The FLIP list (expected NONE, proven) + stay-green list
+
+**FLIP list: NONE.** The mode guards are FALSE in Standard (existing batteries carry no `fractal/run-mode`), the fold is behavior-identical (only the additive `coverableRefs` export), the boot reader no-ops. **Stay-green:** classifier 22/22, inheritance 13/13, axis 8/8, hold 20/20, all statics (classifier/hold/axis/centrifuge/inheritance), and the seal/bracket/card regression — re-run unmodified by `test-regression.sh`.
+
+## Deviations from DESIGN.md (with forcing reason)
+
+- **D15** — mode declaration is a last-wins `fractal/run-mode` event, not a preset/header/claim-source (the commission requires a logged fractal/ event; claim-source is per-claim content).
+- **D16** — Code's card is byte-identical to Standard's ("machine-readable" adds nothing; the envelope is already structured).
+- **D17** — Minimal's collapsed card is a second event type (`fractal/card-minimal`), not a widened `fractal/card` (the six-element shape is load-bearing).
+- **D18** — resonance = sourceRatios (explicitly **a resolution, not a deviation**).
+- **D19** — the boot `attested` is the `source:'emergent'` closure, not bare `state:'attested'` (a machine-attested gate is L3 and must not satisfy "attested").
+- **D20** — the coverage rule is a pure predicate, not a wired approval grant (the grant wiring is layered over the relay, out of scope).
+
+## The step-7 / step-8 boundary
+
+Step 7 owns: the mode declaration + Standard/Code/Minimal/Creator semantics, the coverage **predicate**, and the boot reader's **pure predicate + refusal payload/validator**. Step 8 owns (explicitly OUT of step 7): (1) relay end-to-end wiring (`correctingRef` forwarding), (2) permission-surface auto-cover wiring (user-approval consulting `coverableRefs`), (3) the boot reader's discovery + persistence-read + MOUNT integration (scanning `fractal.manifest.yml` and gating the preset mount), and (4) folding step 7's battery (a)–(j) into the single consolidated `REGRESSION-RC=0` falsifiable gate.

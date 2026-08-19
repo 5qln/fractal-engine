@@ -58,14 +58,14 @@ if [ -n "$hardcoded" ]; then
 fi
 
 # The attested state is assigned ONLY under the correction target ...
-attested_guard=$(grep -nF "if (correctionTarget !== undefined) gateState = 'attested'" "$LOOP" || true)
+attested_guard=$(grep -nF "if (runMode !== 'code' && correctionTarget !== undefined) gateState = 'attested'" "$LOOP" || true)
 if [ -z "$attested_guard" ]; then
   echo "FAIL: the closure's attested state is not guarded by the correction target:" >&2
   failures=$((failures + 1))
 fi
 
 # ... and the source is 'emergent' iff the correction target is set.
-emergent_source=$(grep -nF "const gateSource: 'emergent' | 'mechanical' = correctionTarget !== undefined ? 'emergent' : 'mechanical'" "$LOOP" || true)
+emergent_source=$(grep -nF "const gateSource: 'emergent' | 'mechanical' = runMode !== 'code' && correctionTarget !== undefined ? 'emergent' : 'mechanical'" "$LOOP" || true)
 if [ -z "$emergent_source" ]; then
   echo "FAIL: the closure's source is not tied to the correction target (attested must be emergent):" >&2
   failures=$((failures + 1))

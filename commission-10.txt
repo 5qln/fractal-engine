@@ -1,0 +1,68 @@
+COMMISSION #10 — BUILD STEP 7: THE MODES — STANDARD / CODE / MINIMAL / CREATOR, STANDING-POLICY COVERAGE, THE BOOT-TIME READER
+
+You are the builder in the fractal-engine build. Steps 1–6 AND the D7 ∞0′ inheritance are CLOSED, verified, committed, attested, and PUBLISHED — the harness checkout at /home/deploy/deepseek-harness is at d8debc8 ("fractal-engine: input classifier — correction targeting, attested closure, hold refinement, mode marking (build step 6)"). Step 7 opens now, per DESIGN.md §8 (lines 56–60): the four modes. This is the last engine step; the surface and the relay wiring come after.
+
+THE SPEC (authoritative, read fully):
+- /home/deploy/fractal-engine/DESIGN.md — §8 (lines 56–60) is THE spec for this commission; §6 line 41 (standing-policy coverage) and §10 (the purpose — genesis, not omniscience) are IN scope; §5 (the six card elements), §7 (the field grammar), §9 (what stays open) are binding context. Read the whole file.
+- /home/deploy/fractal-engine/build/classifier/design-note.md — YOUR OWN step-6 design; §13 lists exactly what step 7 owns (now yours): Standard/Code/Minimal/Creator semantics (§8), standing-policy coverage of held STASIS-class gates (§6 line 41), mode-dependent card emission, boot-time cell-ness.
+- /home/deploy/fractal-engine/round-7-verification.md — what closed and the honest remainders.
+- /home/deploy/fractal-engine/build/hold/design-note.md — step 5's coverable flag (index.ts:233) is yours to wire into policy.
+- /home/deploy/fractal-engine/THE-ONE-RULE.md, xyzab-one-flow.md, kernel.txt (sealed feaa46b4…859b, do not modify).
+
+THE MACHINERY, PRECISELY:
+
+1. THE MODE DECLARATION. §8 names four run modes: Standard, Code, Minimal, Creator. Decide WHERE the mode lives, with citations — a session/run-level declarative property (session config, a structured claim-source field, a cordis.yml node — whichever the real machinery supports). Requirements: declared once per run, NOT derived from content; absent or invalid → Standard (fail-open, never an error path); the declaration is logged as a durable fractal/ event (A12 applies: session types + known-event-types + gen-persistence-catalog, adopt ITS output as canonical). NAME COLLISION (mandatory): the word "mode" is taken — FractalField.mode ('inherited' | 'anchored', agent.ts:88) is the FIELD's mode from D7/step 6. Name the run mode distinctly (e.g. runMode) everywhere, and state your naming choice with the reason.
+
+2. STANDARD — BYTE-EQUIVALENCE. Standard IS the current behavior: the full mechanical card at every turn end (agent.ts:534) and the held list first at the next human turn (the held-surface). Whatever machinery you introduce, Standard with no declaration must be byte-equivalent to d8debc8's emission. The entire existing battery (classifier 22/22, inheritance 13/13, axis 8/8, hold 20/20, statics, seal/bracket/card) must stay green — this is the primary regression contract and your design must argue it.
+
+3. CODE — READ, NEVER ATTESTED. The card as machine-readable data (the existing fractal/card envelope IS structured data — cite what "machine-readable" adds, if anything, and if nothing, say so and state that the emission is already machine-readable); the run is NEVER attested: no hold fires in Code mode (gate-x never held-pending), no correction targeting, no attestation-channel reference. State the exact predicate change with citations: the classifier's question arm (anchored declaration → held-pending) must NOT hold in Code mode — what does a human claim classify as, and what gate-x state/source does it get? Machines read the card; nothing invites or accepts attestation.
+
+4. MINIMAL — THE COLLAPSED CARD. The card collapses to: verdict + corruption + held count + resonance. Resolution of "resonance": §5's card elements name the source ratios (emergent:mechanical) — the ratio is the only mechanical candidate for resonance; if the corpus (xyzab-one-flow.md, DESIGN.md) gives it a different mechanical reading, state it with citation and log a deviation. Contents flagged as proposal; "not in the staged docs" — find what "staged docs" means in dsh with citations; if unresolvable, log a deviation. The invariant companion validates the collapsed shape; the full elements are ABSENT in Minimal mode.
+
+5. CREATOR — THE FACTORY FLOOR (DESIGN.md §8 line 60 + §10). Two halves:
+   (a) RUN SIDE: a Creator-mode run is a plugin-authoring run. The run records its card (attested/held state as usual — holds and corrections work normally); the run NEVER decides cell-ness. The artifact (the authored plugin directory) carries a manifest pointing at the authoring session's durable ref — cite the real artifact/session persistence machinery.
+   (b) BOOT SIDE: a boot-time reader reads the authoring run's card. An artifact is a cell at next boot IFF its card was attested AND no held-pending gate remains on the authoring run. THE BOOT NEVER DECIDES CELL-NESS: the predicate is EXACTLY (attested === true && held-pending count === 0). It NEVER reads the verdict — state explicitly that this keeps step 4's single-MOVING-reader constraint intact. Attested-but-held or unattested → not a cell, and the refusal is logged honestly (why, structure-only). Cite the real plugin-discovery/boot path (where plugins are mounted at boot — the cordis loader / packages/core/agent — grep it before designing).
+
+6. STANDING-POLICY COVERAGE (§6 line 41). "Standing policy may cover held STASIS-class gates only — never MOVING, never the gap a drift ran through. MOVING dominates." The coverable flag exists (centrifuge index.ts:233: `verdict === 'STASIS' || verdict === null`) and NO policy reads it yet. Find dsh's standing-policy/permission surface with citations (packages/interaction/permission-presets and packages/interaction/user-approval exist — verify what they provide), and design the coverage rule: a standing policy may auto-cover an operation ONLY when the affected held gate is coverable; MOVING/recast/dominated → refused, MOVING dominates. CRUX — COVERAGE ≠ ATTESTATION: coverage is an operation-permission; it NEVER moves a gate out of held-pending and never emits attested — only the human's word does (prohibition a). Resolve the null-class case honestly: a fresh-start hold with no verdict yet — is null-coverable or not? Cite §6 line 41, decide, log a deviation if you must.
+
+7. THE THREE PROHIBITIONS (binding, mode-specific articulations):
+   a. NEVER ATTEST — Code mode is this prohibition made mechanical; Creator's boot reads attested cards, never decides; standing-policy coverage never emits attested; L3's machine-attested arm stays load-bearing in every mode.
+   b. NEVER ACT ON MOVING BEYOND STOP-AND-SURFACE — no mode reads the verdict for action; the boot reader reads attested+held only, never the verdict; standing policy never covers MOVING; step 4's enforcement stays the single MOVING action.
+   c. NEVER STORE CONTENT — mode declarations, collapsed cards, boot reads: refs/counts/classes/literals only.
+
+8. WHAT STAYS OPEN (§9): no auto-resonance, no auto-disposition, no self-claiming, no self-propagation. Minimal's "flagged as proposal" is mechanical marking, not disposition. The Creator's boot reader never auto-authors anything. The relay wiring (Hermes forwarding the human's word with correctingRef) is NOT this commission — it is a separate integration act; your mode machinery must not depend on it.
+
+VERIFIED ANCHORS (Hermes verified these against the checkout at d8debc8 TODAY; do not re-litigate — grep the files for exact bytes before writing your patch specs):
+- Loop driver card emission: packages/core/agent-loop/src/agent.ts:534 — `this.session.append('fractal/card', {` — the mechanical whole-value card in the turn finally, before turn/end. Envelope: alphaThread, inf0Trajectory, sourceRatios {emergent, mechanical}, corruption {L1..L4, V0}, verdict null, held (deriveOpenHeldRefs), honestLimit, state/source 'mechanical', turnRef.
+- FIELD mode (the name collision): agent.ts:88 — `declaredField: { mode?: 'inherited' | 'anchored'; anchor: number }`.
+- coverable flag: packages/session/session-projection-centrifuge/src/index.ts:108 (`coverable: boolean`), :116 (heldEntrySchema zod.boolean()), :233 (`coverable: verdict === 'STASIS' || verdict === null`).
+- Per-ref close rule (step 6, in place): centrifuge index.ts ~:241-247 — `event.data.targetRef === undefined ? [] : nextState.held.filter(entry => entry.ref !== event.data.targetRef)`.
+- The loop driver has ZERO approval/userQuestions/commands references (verified today — prohibition enforcement as of d8debc8).
+- packages/interaction/user-approval and packages/interaction/permission-presets exist — the attestation/permission surface to cite for rule 6.
+
+Package lessons A6–A9 (step 3), A10–A13 (step 4), A17a–A17e (step 5), A18 (D7), A19–A20 (step 6) remain binding — see the round-3/4/5/6/7 verification records. Any NEW package (e.g. the boot reader) needs the A6 build-graph plumbing + an invariant companion.
+
+DELIVERABLES — write ONLY into /home/deploy/fractal-engine/build/modes/ (read access to the whole checkout; write scope is that directory only):
+1. design-note.md — the mode declaration design (where, schema, naming, cited) + the standard-default argument; Code semantics (the exact hold-suppression predicate); the Minimal collapsed schema + proposal flag + the staged-docs resolution; the Creator run-side and boot-side designs (the boot predicate VERBATIM, the no-verdict-read proof, the artifact manifest); the standing-policy coverage rule (where it lives, the exact predicate, coverage≠attestation); every deviation from DESIGN.md with its forcing reason; the step-8 boundary note.
+2. Patch specs — one .patch-spec.md per target file, format: "ANCHOR (verbatim) + INSERT BEFORE/AFTER", ADDITIVE ONLY — no deletions, no reordering. Every anchor must exist verbatim in the checkout at d8debc8 — grep the real files before writing each anchor.
+3. Test battery in build/modes/test/ — falsifiable, runnable by Hermes against the patched checkout. Mirror build/classifier/test/ patterns. Tests required:
+   (a) standard-default — no declaration → Standard; the card emission is byte-equivalent to d8debc8's; the full existing battery stays green (prove via the regression script);
+   (b) mode-declaration — the mode is declared, logged (fractal/ event), invariant-validated; absent/invalid → Standard, never an error;
+   (c) code-mode — card emitted as machine-readable data; NO hold fires; gate-x never held-pending; human claims classify per your rule; static: no attestation-channel reference added;
+   (d) minimal-mode — collapsed shape exactly (verdict + corruption + held count + sourceRatios) with the proposal flag; full elements absent; invariant green;
+   (e) creator-run — the run records its card + artifact manifest, decides nothing; no activation on the run side;
+   (f) creator-boot — the exact predicate: attested && zero held-pending → cell; attested && holds → not cell; unattested → not cell; the refusal logged; static: NO verdict read in the boot predicate;
+   (g) standing-policy — coverable holds covered; MOVING-class refused; MOVING dominates; coverage never moves the gate and never emits attested;
+   (h) never-gating/never-attesting statics — no new control-flow branching from the mode anywhere; no approval/userQuestions/commands refs added to the loop driver; the machine never emits attested in ANY mode; L3 still fires on machine-attested;
+   (i) structure-only — mode events and boot reads carry structure only; invariant companions green;
+   (j) regression — the full battery: classifier 22/22, inheritance 13/13, axis 8/8, hold 20/20, statics, seal/bracket/card.
+
+HONESTY RULES (standing, non-negotiable):
+- You cannot execute. Never claim any test "passed" — they are proposals; Hermes runs them. Design them so failure output pinpoints file:line and the exact event sequence.
+- Cite file + section for every design claim. Deviations from DESIGN.md only where the real machinery forces them; log each in design-note.md.
+- You do not apply patches and you do not run the checkout. You write; Hermes applies, runs, and reports evidence.
+- The machine never attests — that prohibition binds you too: no claim that the build is correct beyond what the tests, run by Hermes, prove.
+- Headless stays headless.
+- Change nothing outside build/modes/.
+
+END YOUR ANSWER WITH: the list of files you wrote; the mode declaration design (where it lives, the event schema, the naming, cited) + the standard-default argument; the Code-mode predicate (old → new); the Minimal collapsed schema + proposal flag + the staged-docs resolution; the Creator run-side and boot-side designs (the boot predicate verbatim, the no-verdict-read proof, the manifest schema); the standing-policy coverage rule (where it lives, the exact predicate, the coverage≠attestation argument); the FLIP list (which existing tests' expectations change, if any — expected NONE, prove it) and the stay-green list; every deviation from DESIGN.md with its forcing reason; the exact boundary you propose between step 7 and step 8 (the falsifiable battery consolidation).

@@ -72,7 +72,7 @@ if [ -f "$LOOP" ]; then
   fi
   # Positive guard: attested is assigned only under the correction target, and
   # the closure source is emergent iff the target is set.
-  attested_guard=$(grep -nF "if (correctionTarget !== undefined) gateState = 'attested'" "$LOOP" || true)
+  attested_guard=$(grep -nF "if (runMode !== 'code' && correctionTarget !== undefined) gateState = 'attested'" "$LOOP" || true)
   if [ -z "$attested_guard" ]; then
     echo "FAIL: the closure's attested state is not guarded by the correction target:" >&2
     failures=$((failures + 1))
