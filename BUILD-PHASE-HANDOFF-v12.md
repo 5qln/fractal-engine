@@ -55,3 +55,11 @@
 **The loop is fully operable inside dsh. The next commission is Amihai's call — step 8 (the last engine step) or surface iteration.** Read this file + `round-12-verification.md`, verify the checkout is at `db2efd2`, then ask the gate question.
 
 *The build is the answer to one question: can the machine be the fractal, running — every gate, every axis check, every hold, every mode — and still stay off the center?*
+
+---
+
+## Addendum 2026-08-19 (same day) — the carry is PUSHED
+
+- **`5qln/deepseek-harness`** (fork of the upstream) now carries the whole 5qln harness carry at **`df3feb2a`** (the merge of upstream's latest `99f6f02` into the carry; zero conflicts; post-merge build exit 0, 0 TS errors, formation+runtime 389/389). Checkout HEAD = `df3feb2a`.
+- Commits on top of the previous handoff state: `182b164` (round-11 flip fix + lockfile — previously working-tree-only), `5b6ccee` (door spec `gate.resolve(undefined)` for the fork's pre-push typecheck), `df3feb2a` (the upstream merge).
+- Pre-push gate lessons: the fork's pre-push typecheck is stricter than the build (`pnpm` must be on PATH in the push session; `deferred<unknown>().resolve` takes an arg); a fork of a moving upstream needs `fetch + merge` before the first push.
