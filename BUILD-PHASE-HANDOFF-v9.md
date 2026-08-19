@@ -49,6 +49,14 @@
 
 ## First action in the new session
 
-Read this file + `round-8-verification.md`, verify the checkout is at `40496a9` (and the publish repo at `ee8196b` until attestation), then gate-ask Amihai: **relay wiring, the instrument/surface, or step 8 first?** (Recommendation context: the relay wiring is one integration act that makes the closure live; the surface is the product; step 8 completes the falsifiable shell. His call.)
+**DECIDED (Amihai, 2026-08-19): the RELAY WIRING is next.** Read this file + `round-8-verification.md`, verify the checkout is at `40496a9` and the publish repo at `2320c14`, then start the relay wiring — no gate-ask needed.
+
+### Relay wiring — starting facts (the integration act, NOT a dsh commission)
+
+- **The wire exists since step 6:** `packages/llm/llm/src/message.ts:101` — `MessageSourceMap.user` carries `correctingRef?: string`. The relay contract (builder's classifier note §3): Hermes forwards the human's confirmation as `createUserMessage({ content: [...], source: { kind: 'user', correctingRef: String(<held claimRef>) } })` via the normal followup/send path. Malformed/absent/stale ref → classified question/continuation, never an error.
+- **The framing (step-4-scope.md):** the confirmation surface is where the human is — the chain him → Hermes → dsh; nothing in dsh asks a human directly. The confirmation rides back down the same chain.
+- **The closure machinery (proven since round 7):** a human claim with `correctingRef` targeting an open held ref → classifier `correction` → gate-x `state:'attested'`/`source:'emergent'` → the fold's per-ref close removes EXACTLY that HeldEntry. The held list surfaces via `fractal/held-surface` before the next human turn.
+- **Live surfaces:** dsh web on the VPS (`127.0.0.1:3080`, local-only — interact via browser) or the headless profile; the harness checkout at `/home/deploy/deepseek-harness` (40496a9) is the patched build; `DEEPSEEK_BASE_URL=http://127.0.0.1:4000`, key in `~/deepseek-harness/.env`.
+- **What "wired" means (verify honestly):** one REAL end-to-end flow — a session holds at a fresh declaration → the held list surfaces → Hermes forwards Amihai's word with `correctingRef` → the log records the attested/emergent closure → the fold closes exactly that ref → the card/held list updates. Evidence = the session log bytes, not claims.
 
 *The build is the answer to one question: can the machine be the fractal, running — every gate, every axis check, every hold, every mode — and still stay off the center?*
